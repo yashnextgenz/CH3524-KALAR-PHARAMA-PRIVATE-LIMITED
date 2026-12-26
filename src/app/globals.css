@@ -18,12 +18,19 @@
 :root {
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   /* Height of the passage between night and day */
-  --fade: 75svh;
+  --fade: 60svh;
 }
 
 @media (min-width: 1024px) {
   :root {
-    --fade: 130svh;
+    --fade: 84svh;
+  }
+}
+
+/* Without the flight there is nothing to watch in a passage */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fade: 48svh;
   }
 }
 
@@ -211,8 +218,9 @@ p {
 /* ---------- Hero ---------- */
 
 /*
- * Copy and photograph fill the first screen. The track goes on below them, so
- * the complete molecule has the page to itself before the camera moves in.
+ * Copy and photograph fill the first screen. The track goes on for the length of
+ * one camera move, from a close-up back to the complete molecule. Shorten it here
+ * and the move gets faster.
  */
 .hero-track {
   position: relative;
@@ -221,12 +229,12 @@ p {
 
 @media (prefers-reduced-motion: no-preference) {
   .hero-track {
-    min-height: 165svh;
+    min-height: 150svh;
   }
 
   @media (min-width: 1024px) {
     .hero-track {
-      min-height: 200svh;
+      min-height: 210svh;
     }
   }
 }
@@ -258,6 +266,17 @@ p {
   to {
     transform: translateY(5%);
   }
+}
+
+/* Frosted glass is the dearest thing on the page. Where the device has trouble
+   keeping up, the bar is plain instead, see three/dnaQuality.ts */
+[data-tier="low"] .header-bar {
+  backdrop-filter: none;
+  background-color: rgb(245 243 237 / 0.95);
+}
+
+[data-tier="low"] .on-dark .header-bar {
+  background-color: rgb(11 23 48 / 0.95);
 }
 
 /* ---------- Links and buttons ---------- */
@@ -390,6 +409,20 @@ button {
   }
 }
 
+@keyframes enter-word {
+  from {
+    transform: translateY(0.7em);
+    opacity: 0;
+  }
+}
+
+@keyframes enter-rise {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+
 @keyframes enter-photo {
   from {
     transform: scale(1.09);
@@ -401,6 +434,18 @@ button {
   display: block;
   animation: enter-line 1.3s var(--ease) both;
   animation-delay: calc(var(--i, 0) * 120ms + 120ms);
+}
+
+/* The hero copy, word by word, then its two actions */
+.enter-word {
+  display: inline-block;
+  animation: enter-word 0.75s cubic-bezier(0.33, 1, 0.68, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 22ms + 250ms);
+}
+
+.enter-rise {
+  animation: enter-rise 0.8s cubic-bezier(0.25, 1, 0.5, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 90ms + 700ms);
 }
 
 /* Held for the hero timeline. Shown regardless after 3 s, should a script fail */

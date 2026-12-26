@@ -46,7 +46,7 @@ footer[data-night] {
 /* Eased at both ends, so neither shows where it starts, and by way of slate
    blue: ivory and navy alone would meet in a dull grey */
 .ground-blend {
-  height: 32svh;
+  height: 24svh;
   /* Over the neighbours by a hair: no line at fractional heights */
   margin-block: -1px;
   background:
@@ -68,7 +68,7 @@ footer[data-night] {
 
 @media (min-width: 1024px) {
   .ground-blend {
-    height: 44svh;
+    height: 32svh;
   }
 }
 

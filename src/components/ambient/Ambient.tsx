@@ -18,14 +18,16 @@ type Edge = "cut" | "soft" | "passage";
  * There is nothing sharp in this picture, so it is painted very small and the
  * GPU stretches it: all the lights of a scene cost one plain layer on screen.
  */
-const WIDTH = 128;
-const HEIGHT = 80;
+const WIDE = [128, 80];
+const UPRIGHT = [56, 96];
 /**
  * Milliseconds between pictures. The light moves about half a pixel in that time,
  * and less on a small screen, so more would cost battery and show nothing.
  */
 const PACE = 40;
 const PACE_SMALL = 66;
+/** On a device that has trouble keeping up, see `three/dnaQuality.ts`. */
+const PACE_LOW = 120;
 
 /**
  * Seconds for one crossing. No two share a factor, and every light draws its
@@ -50,12 +52,17 @@ class Painter {
   readonly wander: Wander[];
   /** While a clock paints, the scroll need not ask as well. */
   paced = false;
+  /** Height of a passage in screens, read when the layout changes. */
+  private passage = 0;
   private ctx: CanvasRenderingContext2D | null;
   private fills: CanvasGradient[] = [];
   private lights: readonly Light[];
+  private grid: number[];
 
   constructor(private root: HTMLElement, private canvas: HTMLCanvasElement, scene: Scene) {
     const small = window.innerWidth < 768;
+    this.grid = small ? UPRIGHT : WIDE;
+    [canvas.width, canvas.height] = this.grid;
     this.lights = small ? scene.lights.slice(0, 3) : scene.lights;
     this.wander = this.lights.map(() => ({ x: 0, y: 0, turn: 0, swell: 1, glow: 1 - 0.18 * scene.life }));
     // Kept in main memory: at this size that is quicker than a trip to the GPU.
@@ -68,8 +75,14 @@ class Painter {
       }
   }
 
+  layout() {
+    this.passage = parseFloat(getComputedStyle(this.root).getPropertyValue("--fade")) / 100;
+    this.paint();
+  }
+
   paint() {
     const { ctx, canvas, root } = this;
+    const [WIDTH, HEIGHT] = this.grid;
     if (!ctx) return;
     const vw = window.innerWidth;
     const vh = canvas.offsetHeight;
@@ -108,11 +121,11 @@ class Painter {
 
   private fade(edge: string | undefined, at: number, way: 1 | -1, vh: number) {
     if (!edge || edge === "cut") return;
-    const { ctx, root } = this;
+    const { ctx } = this;
     let near = 0;
     let far = vh * 0.32;
     if (edge === "passage") {
-      const passage = (parseFloat(getComputedStyle(root).getPropertyValue("--fade")) / 100) * vh;
+      const passage = this.passage * vh;
       // Gone before the passage reaches ivory
       near = passage * 0.12;
       far = passage * 0.95;
@@ -126,7 +139,7 @@ class Painter {
       mask.addColorStop(t, `rgb(0 0 0 / ${t * t * (3 - 2 * t)})`);
     }
     ctx!.fillStyle = mask;
-    ctx!.fillRect(0, 0, WIDTH, vh);
+    ctx!.fillRect(0, 0, this.grid[0], vh);
   }
 }
 
@@ -156,7 +169,7 @@ export function Ambient({
     const own = new Painter(ref.current, canvas.current, scene);
     painter.current = own;
     const root = ref.current;
-    const paint = () => own.paint();
+    const paint = () => own.layout();
     paint();
     root.dataset.lit = "";
     const layout = new ResizeObserver(paint);
@@ -208,7 +221,8 @@ export function Ambient({
       autoplay: false,
       onUpdate: () => {
         const now = performance.now();
-        if (now - last < pace) return;
+        const low = document.documentElement.dataset.tier === "low";
+        if (now - last < (low ? PACE_LOW : pace)) return;
         last = now;
         own.paint();
       },
@@ -227,7 +241,7 @@ export function Ambient({
 
   return (
     <div ref={ref} className="ambient" data-top={top} data-bottom={bottom} aria-hidden="true">
-      <canvas ref={canvas} width={WIDTH} height={HEIGHT} className="ambient-stage" />
+      <canvas ref={canvas} className="ambient-stage" />
     </div>
   );
 }

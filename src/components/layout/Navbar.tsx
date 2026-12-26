@@ -13,15 +13,34 @@ const HEADER_LINE = 40;
 /** Pages that open on dark ground, so the header is right from the first paint. */
 const DARK_OPENINGS = ["/", "/our-business", "/therapeutics", "/distribution"];
 
-/** Is the page dark behind the header? Passages switch at their midpoint. */
-function readGround() {
-  return [...document.querySelectorAll<HTMLElement>("[data-night]")].some((el) => {
-    const { top, bottom } = el.getBoundingClientRect();
+interface Stretch {
+  from: number;
+  to: number;
+  nav: string | null;
+}
+
+/**
+ * Where stretches of the page begin and end. Measured once per layout, so while
+ * scrolling the header only compares numbers. Dark ones switch halfway through
+ * their passages.
+ */
+function measure(selector: string): Stretch[] {
+  return [...document.querySelectorAll<HTMLElement>(selector)].flatMap((el) => {
+    const { top, bottom, height } = el.getBoundingClientRect();
+    // Pages already visited stay mounted, but hidden.
+    if (!height) return [];
     const half = (kind: string) =>
       (el.querySelector<HTMLElement>(`[data-passage="${kind}"]`)?.offsetHeight ?? 0) / 2;
-    return top + half("dusk") <= HEADER_LINE && bottom - half("dawn") > HEADER_LINE;
+    return {
+      from: top + window.scrollY + half("dusk"),
+      to: bottom + window.scrollY - half("dawn"),
+      nav: el.dataset.nav ?? null,
+    };
   });
 }
+
+const within = (stretches: Stretch[], y: number) =>
+  stretches.find(({ from, to }) => from <= y && to > y);
 
 export function Navbar() {
   const pathname = usePathname();
@@ -36,30 +55,36 @@ export function Navbar() {
 
   useEffect(() => {
     let frame = 0;
+    let dark: Stretch[] | null = null;
+    let sections: Stretch[] = [];
     const read = () => {
       frame = 0;
-      setNight(readGround());
-      setScrolled(window.scrollY > 40);
-      if (pathname !== "/") return;
-      const mid = window.innerHeight / 2;
-      const current = [...document.querySelectorAll<HTMLElement>("main [data-nav]")].find(
-        (el) => {
-          const { top, bottom } = el.getBoundingClientRect();
-          return top <= mid && bottom > mid;
-        }
-      );
-      setSection(current?.dataset.nav ?? null);
+      if (!dark) {
+        dark = measure("[data-night]");
+        sections = pathname === "/" ? measure("main [data-nav]") : [];
+      }
+      const at = window.scrollY;
+      setNight(Boolean(within(dark, at + HEADER_LINE)));
+      setScrolled(at > 40);
+      if (pathname === "/") setSection(within(sections, at + window.innerHeight / 2)?.nav ?? null);
     };
     const queue = () => {
       frame ||= requestAnimationFrame(read);
     };
+    const relayout = () => {
+      dark = null;
+      queue();
+    };
     queue();
+    const layout = new ResizeObserver(relayout);
+    layout.observe(document.body);
     window.addEventListener("scroll", queue, { passive: true });
-    window.addEventListener("resize", queue);
+    window.addEventListener("resize", relayout);
     return () => {
       cancelAnimationFrame(frame);
+      layout.disconnect();
       window.removeEventListener("scroll", queue);
-      window.removeEventListener("resize", queue);
+      window.removeEventListener("resize", relayout);
     };
   }, [pathname]);
 
@@ -164,7 +189,7 @@ export function Navbar() {
         {/* A plain bar once the page moves: words pass under it, never fade */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 md:backdrop-blur-lg transition-[opacity,background-color] duration-500 ${
+          className={`header-bar pointer-events-none absolute inset-0 md:backdrop-blur-lg transition-[opacity,background-color] duration-500 ${
             light ? "bg-night/95 md:bg-night/80" : "bg-ivory/95 md:bg-ivory/80"
           } ${scrolled && !open ? "opacity-100" : "opacity-0"}`}
         />

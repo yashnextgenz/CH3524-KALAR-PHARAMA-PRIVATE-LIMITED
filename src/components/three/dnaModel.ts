@@ -138,8 +138,6 @@ function strandGeometry(strand: 1 | -1, half: number, perPair: number, sides: nu
   const length = half * 2 + 1;
   const dome = 0.42; // in base pairs
   const ahead = new THREE.Vector3();
-  const radial = new THREE.Vector3();
-  const across = new THREE.Vector3();
   // Rings crowd towards the ends, where the domes need them.
   const place = (u: number) => {
     const edge = 0.06;
@@ -148,18 +146,30 @@ function strandGeometry(strand: 1 | -1, half: number, perPair: number, sides: nu
       return from + length - dome * (1 - Math.cos(((1 - u) / edge) * (Math.PI / 2)));
     return from + dome + ((u - edge) / (1 - 2 * edge)) * (length - 2 * dome);
   };
+  // Everything about a ring but the angle is the same all the way round it.
+  const frames = new Map<number, { at: THREE.Vector3; radial: THREE.Vector3; across: THREE.Vector3; size: number }>();
+  const frameAt = (u: number) => {
+    const known = frames.get(u);
+    if (known) return known;
+    if (frames.size > 8) frames.clear();
+    const n = place(u);
+    const end = Math.min(n - from, from + length - n) / dome;
+    const size = SCALE * (end >= 1 ? 1 : Math.sqrt(Math.max(0, 1 - (1 - end) ** 2)));
+    const at = backbonePoint(strand, n);
+    backbonePoint(strand, n + 0.01, ahead).sub(at).normalize();
+    const radial = new THREE.Vector3(at.x, 0, at.z).normalize();
+    const across = new THREE.Vector3().crossVectors(ahead, radial).normalize();
+    const made = { at, radial, across, size };
+    frames.set(u, made);
+    return made;
+  };
   const centre = (u: number, out: THREE.Vector3) => backbonePoint(strand, place(u), out);
   return tubeSurface(
     (u, v, out) => {
-      const n = place(u);
-      const end = Math.min(n - from, from + length - n) / dome;
-      const size = SCALE * (end >= 1 ? 1 : Math.sqrt(Math.max(0, 1 - (1 - end) ** 2)));
-      backbonePoint(strand, n, out);
-      backbonePoint(strand, n + 0.01, ahead).sub(out).normalize();
-      radial.set(out.x, 0, out.z).normalize();
-      across.crossVectors(ahead, radial).normalize();
+      const { at, radial, across, size } = frameAt(u);
       const a = v * Math.PI * 2;
       return out
+        .copy(at)
         .addScaledVector(across, Math.cos(a) * STRAND_WIDTH * size)
         .addScaledVector(radial, Math.sin(a) * STRAND_DEPTH * size);
     },
@@ -406,7 +416,13 @@ export class DnaModel {
   };
   private disposables: { dispose(): void }[] = [];
 
-  constructor(q: DnaQuality) {
+  private dust: { points: THREE.Points; bonds: number; all: number } | null = null;
+
+  constructor(private q: DnaQuality) {}
+
+  /** Makes the parts one by one, pausing at every `yield`, see `slices.ts`. */
+  *build(): Generator<void, void> {
+    const { q } = this;
     const half = (q.basePairs - 1) / 2;
     const halfLength = (half + 0.5) * RISE * SCALE;
     const letters = Object.keys(BASES) as (keyof typeof BASES)[];
@@ -460,7 +476,8 @@ export class DnaModel {
     }
 
     // Satin, never gloss. The bases are the most matt, the strands the least.
-    const surface = surfaceTextures();
+    const surface = yield* surfaceTextures();
+    yield;
     Object.values(surface).forEach((texture) => this.track(texture));
     const finish = (
       roughness: number,
@@ -499,12 +516,14 @@ export class DnaModel {
         mesh.setColorAt(i, BASE_COLOR[letter]);
       });
     });
+    yield;
 
     const armMesh = this.instanced(this.track(armGeometry(...q.arm)), arm, arms.length, q, true);
     arms.forEach((a, i) => {
       armMesh.setMatrixAt(i, a.m);
       armMesh.setColorAt(i, a.c);
     });
+    yield;
 
     const nodeMesh = this.instanced(
       this.track(new THREE.SphereGeometry(1, q.node, Math.ceil(q.node * 0.6))),
@@ -536,7 +555,8 @@ export class DnaModel {
       rodMesh.setColorAt(i, s.c);
     });
 
-    ([1, -1] as const).forEach((strand) => {
+    for (const strand of [1, -1] as const) {
+      yield;
       const mesh = new THREE.Mesh(
         this.track(strandGeometry(strand, half, q.strandSteps, q.strandSides)),
         finish(strand === 1 ? 0.56 : 0.42, 0.55, 0.05, {
@@ -547,13 +567,22 @@ export class DnaModel {
       // Drawn first: the strands hide much of what lies behind them.
       mesh.renderOrder = -1;
       this.add(mesh, q);
-    });
+    }
+    yield;
 
-    [lightShaft(this.uniforms), particles(this.uniforms, bonds, q.dust, halfLength)].forEach((o) => {
+    const points = particles(this.uniforms, bonds, q.dust, halfLength);
+    this.dust = { points, bonds: bonds.length, all: q.dust };
+    [lightShaft(this.uniforms), points].forEach((o) => {
       this.track(o.geometry);
       this.track(o.material);
       this.root.add(o);
     });
+  }
+
+  /** Draws only a share of the dust. The glow of the bonds always stays. */
+  setDust(share: number) {
+    const { points, bonds, all } = this.dust!;
+    points.geometry.setDrawRange(0, bonds + Math.round(all * share));
   }
 
   private track<T extends { dispose(): void }>(resource: T): T {

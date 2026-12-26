@@ -3,52 +3,35 @@
 import React, { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { createTimeline, animate, onScroll, splitText, stagger } from "animejs";
+import { createTimeline, animate, onScroll } from "animejs";
 import { useMotion } from "@/lib/motion";
+
+const COPY =
+  "KALAR PHARMA connects quality-focused pharmaceutical solutions with the healthcare professionals and communities that depend on them.";
 
 const delay = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 export function HeroSection() {
   const ref = useRef<HTMLElement>(null);
 
-  // The headline and the photograph start in CSS (globals.css), at first paint,
-  // so the page can be read before any script has run. The timeline takes over
-  // from there: copy, actions, then the cue to scroll.
+  // Everything to be read starts in CSS (globals.css), at first paint, so no
+  // word waits for a script. The timeline follows with the cue to scroll.
   useMotion(ref, ({ $ }) => {
     // A running CSS animation would win over the timeline.
     $(".enter-late").forEach((el) => (el.style.animation = "none"));
-    const [copy] = $("[data-hero-copy]");
-    const { words } = splitText(copy, { words: true });
     const intro = createTimeline({ id: "Hero intro" });
-    intro.set(copy, { id: "Copy ready", opacity: 1 }, 0);
-    intro.add(words, {
-      id: "Copy reads in",
-      opacity: { from: 0, to: 1 },
-      y: { from: "0.7em", to: "0em" },
-      duration: 750,
-      delay: stagger(22),
-      ease: "out(3)",
-    }, 450);
-    intro.add($("[data-hero-action]"), {
-      id: "Actions arrive",
-      opacity: { from: 0, to: 1 },
-      y: { from: 18, to: 0 },
-      duration: 800,
-      delay: stagger(90),
-      ease: "out(4)",
-    }, 950);
     intro.add($("[data-hero-cue]"), {
       id: "Cue to scroll",
       opacity: { from: 0, to: 1 },
       duration: 900,
       ease: "out(2)",
-    }, 1400);
+    }, 700);
     intro.add($("[data-hero-thread]"), {
       id: "Thread draws",
       scaleY: { from: 0, to: 1 },
       duration: 1300,
       ease: "inOut(3)",
-    }, 1400);
+    }, 700);
     intro.init();
 
     animate($("[data-hero-photo]"), {
@@ -64,7 +47,8 @@ export function HeroSection() {
     <section ref={ref} data-dna-scene="hero" className="hero-track">
       {/* The molecule recedes behind the menu; this scrolls off with the page */}
       <div data-clear className="pointer-events-none absolute top-5 right-0 h-8 w-1/3 max-lg:w-24" aria-hidden="true" />
-      {/* Second stage: the complete structure, once the copy has left */}
+      {/* Second stage, once the copy has left: from a close-up back to the whole */}
+      <div data-dna-scene="macro" className="absolute inset-x-0 top-[100svh] h-px" aria-hidden="true" />
       <div
         data-dna-scene="establish"
         data-dna-window
@@ -125,15 +109,20 @@ export function HeroSection() {
             </span>
           </h1>
 
-          <p data-hero-copy className="enter-late t-lead mt-8 max-w-[34rem] text-ivory/90 lg:mt-12">
-            KALAR PHARMA connects quality-focused pharmaceutical solutions with
-            the healthcare professionals and communities that depend on them.
+          <p className="t-lead mt-8 max-w-[34rem] text-ivory/90 lg:mt-12">
+            {COPY.split(" ").map((word, i) => (
+              <React.Fragment key={i}>
+                <span className="enter-word" style={delay(i)}>
+                  {word}
+                </span>{" "}
+              </React.Fragment>
+            ))}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link data-hero-action href="/products" className="btn btn-ivory enter-late">
+            <Link href="/products" className="btn btn-ivory enter-rise" style={delay(0)}>
               Explore brands
             </Link>
-            <Link data-hero-action href="/contact" className="btn btn-outline enter-late">
+            <Link href="/contact" className="btn btn-outline enter-rise" style={delay(1)}>
               Contact us
             </Link>
           </div>

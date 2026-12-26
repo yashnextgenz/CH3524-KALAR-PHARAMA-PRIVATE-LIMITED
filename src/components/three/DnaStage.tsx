@@ -2,11 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import {
-  REDUCED_MOTION,
-  useMediaQuery,
-  useWebGLSupport,
-} from "@/lib/useMediaQuery";
+import { REDUCED_MOTION, useMediaQuery } from "@/lib/useMediaQuery";
 
 const DnaHelixScene = dynamic(
   () => import("@/components/three/DnaHelixScene"),
@@ -31,7 +27,6 @@ const MAX_LOSSES = 3;
  */
 export function DnaStage({ children }: { children: React.ReactNode }) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const webgl = useWebGLSupport();
   const still = useMediaQuery(REDUCED_MOTION);
   const compact = useMediaQuery("(max-width: 1023px)");
   const [ready, setReady] = useState(false);
@@ -39,6 +34,7 @@ export function DnaStage({ children }: { children: React.ReactNode }) {
   const [losses, setLosses] = useState(0);
   const [resting, setResting] = useState(false);
 
+  const onError = useCallback(() => setFailed(true), []);
   const onLost = useCallback(() => {
     setLosses((n) => n + 1);
     setResting(true);
@@ -50,18 +46,30 @@ export function DnaStage({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(id);
   }, [resting]);
 
-  const unavailable = webgl === false || failed || losses > MAX_LOSSES;
+  const unavailable = failed || losses > MAX_LOSSES;
 
-  // The headline and photograph come first; 3D starts once the page is idle.
+  // The headline, photograph and fonts come first, on the network as well. 3D is
+  // fetched once they are in and the page is idle, or after 3 s on a slow line.
   useEffect(() => {
-    if (!("requestIdleCallback" in window)) {
-      const id = setTimeout(() => setReady(true), 300);
-      return () => clearTimeout(id);
+    let idle = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const start = () => {
+      window.removeEventListener("load", start);
+      clearTimeout(timer);
+      if ("requestIdleCallback" in window)
+        idle = window.requestIdleCallback(() => setReady(true), { timeout: 1500 });
+      else timer = setTimeout(() => setReady(true), 300);
+    };
+    if (document.readyState === "complete") start();
+    else {
+      window.addEventListener("load", start);
+      timer = setTimeout(start, 3000);
     }
-    const id = window.requestIdleCallback(() => setReady(true), {
-      timeout: 1500,
-    });
-    return () => window.cancelIdleCallback(id);
+    return () => {
+      window.removeEventListener("load", start);
+      clearTimeout(timer);
+      if (idle) window.cancelIdleCallback(idle);
+    };
   }, []);
 
   // Next keeps a visited page mounted but hidden. Leaving must take the scene
@@ -78,13 +86,13 @@ export function DnaStage({ children }: { children: React.ReactNode }) {
         className="pointer-events-none fixed inset-x-0 top-0 z-10 h-lvh overflow-hidden"
         aria-hidden="true"
       >
-        {ready && webgl && !unavailable && !resting && (
+        {ready && !unavailable && !resting && (
           <DnaHelixScene
             key={compact ? "compact" : "wide"}
             containerRef={stageRef}
             compact={compact}
             still={still}
-            onError={() => setFailed(true)}
+            onError={onError}
             onLost={onLost}
           />
         )}

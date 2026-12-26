@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { animate, onScroll, splitText, stagger } from "animejs";
+import { animate, onScroll, splitText, stagger, utils } from "animejs";
 import { useMotion } from "@/lib/motion";
 
 /**
@@ -28,6 +28,8 @@ export function Lines({
       delay: stagger(110),
       ease: "out(4)",
       autoplay: onScroll({ target: root, enter: "88% start", sync: "play none" }),
+      // A line at rest is plain text again, and costs nothing while scrolling.
+      onComplete: utils.cleanInlineStyles,
     });
   });
   return (

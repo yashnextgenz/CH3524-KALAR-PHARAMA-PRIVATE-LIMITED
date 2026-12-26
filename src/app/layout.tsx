@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Host_Grotesk, Newsreader } from "next/font/google";
+import { Host_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -12,11 +13,15 @@ const host = Host_Grotesk({
   display: "swap",
 });
 
-const newsreader = Newsreader({
+// Newsreader (SIL Open Font License), Latin, kept to the one weight the site
+// uses. The optical size axis stays, so large and small settings look the same.
+const newsreader = localFont({
   variable: "--font-newsreader",
-  style: ["normal", "italic"],
-  axes: ["opsz"],
-  subsets: ["latin"],
+  src: [
+    { path: "../fonts/newsreader-300.woff2", weight: "300", style: "normal" },
+    { path: "../fonts/newsreader-300-italic.woff2", weight: "300", style: "italic" },
+  ],
+  adjustFontFallback: "Times New Roman",
   display: "swap",
 });
 
