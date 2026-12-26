@@ -1,9 +1,10 @@
 "use client";
 
 import React, { Component, useEffect, useMemo, useRef, useState } from "react";
+import { REDUCED_MOTION, useMediaQuery, useWebGLSupport } from "@/lib/useMediaQuery";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Float } from "@react-three/drei";
 import * as THREE from "three";
+import { StudioLight } from "./StudioLight";
 
 export type Pharma3DVariant =
   | "capsule"
@@ -73,10 +74,11 @@ function VialSculpture({ light }: { light: boolean }) {
         <cylinderGeometry args={[0.52, 0.52, 1.45, 32]} />
         <meshPhysicalMaterial
           color="#FFFFFF"
-          roughness={0.08}
-          metalness={0.05}
-          transmission={0.78}
-          thickness={0.8}
+          roughness={0.06}
+          metalness={0}
+          transparent
+          opacity={0.32}
+          depthWrite={false}
           clearcoat={1}
         />
       </mesh>
@@ -230,24 +232,22 @@ function AccentMesh({
   light?: boolean;
 }) {
   const ref = useRef<THREE.Group>(null);
+  const time = useRef(0);
 
-  useFrame((state) => {
+  useFrame((_, delta) => {
     if (!ref.current) return;
-    const t = state.clock.getElapsedTime();
-    ref.current.rotation.y = t * 0.38 + state.pointer.x * 0.3;
-    ref.current.rotation.x = Math.sin(t * 0.35) * 0.14 - state.pointer.y * 0.2;
+    time.current += Math.min(delta, 0.05);
+    ref.current.rotation.y = Math.sin(time.current * 0.35) * 0.6;
   });
 
   return (
-    <Float speed={1.4} rotationIntensity={0.15} floatIntensity={0.25}>
-      <group ref={ref}>
-        {variant === "capsule" && <CapsuleSculpture light={light} />}
-        {variant === "vial" && <VialSculpture light={light} />}
-        {variant === "molecule" && <MoleculeRingSculpture light={light} />}
-        {variant === "dna" && <MiniDnaSculpture light={light} />}
-        {variant === "cross" && <PharmaCrossSculpture light={light} />}
-      </group>
-    </Float>
+    <group ref={ref}>
+      {variant === "capsule" && <CapsuleSculpture light={light} />}
+      {variant === "vial" && <VialSculpture light={light} />}
+      {variant === "molecule" && <MoleculeRingSculpture light={light} />}
+      {variant === "dna" && <MiniDnaSculpture light={light} />}
+      {variant === "cross" && <PharmaCrossSculpture light={light} />}
+    </group>
   );
 }
 
@@ -260,40 +260,47 @@ export function MiniMolecularAccent({
   light?: boolean;
   className?: string;
 }) {
-  const [ready, setReady] = useState(false);
+  const holder = useRef<HTMLDivElement>(null);
+  const webgl = useWebGLSupport();
+  const still = useMediaQuery(REDUCED_MOTION);
+  const [seen, setSeen] = useState(false);
+  const [inView, setInView] = useState(false);
 
+  // Create the canvas when it is first approached; animate only while visible.
   useEffect(() => {
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (prefersReduced) return;
-    try {
-      const c = document.createElement("canvas");
-      if (c.getContext("webgl2") || c.getContext("webgl")) {
-        setReady(true);
-      }
-    } catch {
-      setReady(false);
-    }
+    if (!holder.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setInView(entry.isIntersecting);
+        if (entry.isIntersecting) setSeen(true);
+      },
+      { rootMargin: "120px" }
+    );
+    observer.observe(holder.current);
+    return () => observer.disconnect();
   }, []);
 
-  if (!ready) return null;
-
   return (
-    <MiniErrorBoundary>
-      <div className={`pointer-events-none select-none ${className}`} aria-hidden="true">
-        <Canvas
-          dpr={[1, 2]}
-          camera={{ position: [0, 0, 4.1], fov: 40 }}
-          gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-        >
-          <ambientLight intensity={0.75} />
-          <directionalLight position={[5, 6, 5]} intensity={1.8} color="#FFFDF9" />
-          <directionalLight position={[-4, -3, 3]} intensity={0.8} color="#3158A5" />
-          <Environment preset="studio" />
-          <AccentMesh variant={variant} light={light} />
-        </Canvas>
-      </div>
-    </MiniErrorBoundary>
+    <div
+      ref={holder}
+      className={`pointer-events-none select-none ${className}`}
+      aria-hidden="true"
+    >
+      {seen && webgl && (
+        <MiniErrorBoundary>
+          <Canvas
+            frameloop={inView && !still ? "always" : "demand"}
+            dpr={[1, 1.75]}
+            camera={{ position: [0, 0, 4.1], fov: 40 }}
+            gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping }}
+          >
+            <directionalLight position={[5, 6, 5]} intensity={1.8} color="#FFFDF9" />
+            <directionalLight position={[-4, -3, 3]} intensity={0.6} color="#9dbcf5" />
+            <StudioLight intensity={0.9} />
+            <AccentMesh variant={variant} light={light} />
+          </Canvas>
+        </MiniErrorBoundary>
+      )}
+    </div>
   );
 }

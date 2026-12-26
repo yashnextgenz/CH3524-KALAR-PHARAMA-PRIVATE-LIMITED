@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { COMPANY } from "@/data/company";
 
 export function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
@@ -14,31 +14,60 @@ export function ContactForm() {
     message: "",
   });
 
+  // The site has no mail server, so the inquiry is handed to the visitor's own
+  // email app (or WhatsApp) with everything filled in.
+  const body = [
+    `Name: ${formData.name}`,
+    ...(formData.organization
+      ? [`Organization: ${formData.organization}`]
+      : []),
+    `Email: ${formData.email}`,
+    `Phone: ${formData.phone}`,
+    `Category: ${formData.inquiryType}`,
+    "",
+    formData.message,
+  ]
+    .join("\n");
+  const mailto = `mailto:${COMPANY.contact.email}?subject=${encodeURIComponent(
+    `Inquiry: ${formData.inquiryType}`
+  )}&body=${encodeURIComponent(body)}`;
+  const whatsapp = `${COMPANY.contact.whatsappHref.split("?")[0]}?text=${encodeURIComponent(body)}`;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    window.location.href = mailto;
     setSubmitted(true);
   };
 
   if (submitted) {
     return (
-      <div className="border border-[#E7E6E0] bg-[#FFFFFF] p-10">
-        <div className="flex h-10 w-10 items-center justify-center border border-[#192B45] text-[#192B45]">
-          <Check className="h-5 w-5" />
-        </div>
-        <h3 className="mt-6 font-editorial text-3xl text-[#181A1C]">
-          Thank you for reaching out.
-        </h3>
-        <p className="mt-3 text-sm leading-relaxed text-[#181A1C]/70">
-          Your inquiry has been prepared. For immediate correspondence, please
-          email{" "}
-          <a
-            href="mailto:admin@kalarpharma.com"
-            className="underline text-[#192B45]"
-          >
-            admin@kalarpharma.com
-          </a>
-          .
+      <div
+        role="status"
+      >
+        <h2 className="t-title text-midnight">
+          Your inquiry is ready to send.
+        </h2>
+        <p className="mt-3 max-w-lg text-base leading-relaxed text-[#181A1C]/75">
+          We opened it in your email app, addressed to {COMPANY.contact.email}.
+          Press send there to reach us. If nothing opened, use one of these
+          instead.
         </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <a
+            href={mailto}
+            className="btn btn-midnight"
+          >
+            Open email again
+          </a>
+          <a
+            href={whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-line"
+          >
+            Send on WhatsApp
+          </a>
+        </div>
         <button
           type="button"
           onClick={() => {
@@ -52,9 +81,9 @@ export function ContactForm() {
               message: "",
             });
           }}
-          className="mt-8 border-b border-[#181A1C] pb-1 text-xs font-semibold tracking-[0.18em] text-[#181A1C] uppercase"
+          className="link mt-8 text-midnight"
         >
-          Send Another Inquiry
+          Start another inquiry
         </button>
       </div>
     );
@@ -63,43 +92,47 @@ export function ContactForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-8 border border-[#E7E6E0] bg-[#FFFFFF] p-8 sm:p-12"
+      className="space-y-9"
     >
       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
         <div>
           <label
             htmlFor="name"
-            className="block text-[11px] font-medium tracking-[0.18em] text-[#181A1C]/60 uppercase"
+            className="block font-medium text-ink/80"
           >
-            Full Name *
+            Full name *
           </label>
           <input
             id="name"
+            name="name"
+            autoComplete="name"
             type="text"
             required
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             placeholder="Your name"
-            className="mt-2 w-full border-b border-[#E7E6E0] bg-transparent py-3 text-sm text-[#181A1C] outline-none transition-colors focus:border-[#192B45]"
+            className="field"
           />
         </div>
 
         <div>
           <label
             htmlFor="organization"
-            className="block text-[11px] font-medium tracking-[0.18em] text-[#181A1C]/60 uppercase"
+            className="block font-medium text-ink/80"
           >
-            Organization / Hospital
+            Organization or hospital
           </label>
           <input
             id="organization"
+            name="organization"
+            autoComplete="organization"
             type="text"
             value={formData.organization}
             onChange={(e) =>
               setFormData({ ...formData, organization: e.target.value })
             }
             placeholder="Company or institution"
-            className="mt-2 w-full border-b border-[#E7E6E0] bg-transparent py-3 text-sm text-[#181A1C] outline-none transition-colors focus:border-[#192B45]"
+            className="field"
           />
         </div>
       </div>
@@ -108,12 +141,15 @@ export function ContactForm() {
         <div>
           <label
             htmlFor="email"
-            className="block text-[11px] font-medium tracking-[0.18em] text-[#181A1C]/60 uppercase"
+            className="block font-medium text-ink/80"
           >
-            Email Address *
+            Email address *
           </label>
           <input
             id="email"
+            name="email"
+            autoComplete="email"
+            spellCheck={false}
             type="email"
             required
             value={formData.email}
@@ -121,27 +157,29 @@ export function ContactForm() {
               setFormData({ ...formData, email: e.target.value })
             }
             placeholder="name@company.com"
-            className="mt-2 w-full border-b border-[#E7E6E0] bg-transparent py-3 text-sm text-[#181A1C] outline-none transition-colors focus:border-[#192B45]"
+            className="field"
           />
         </div>
 
         <div>
           <label
             htmlFor="phone"
-            className="block text-[11px] font-medium tracking-[0.18em] text-[#181A1C]/60 uppercase"
+            className="block font-medium text-ink/80"
           >
-            Phone Number *
+            Phone number *
           </label>
           <input
             id="phone"
+            name="phone"
+            autoComplete="tel"
             type="tel"
             required
             value={formData.phone}
             onChange={(e) =>
               setFormData({ ...formData, phone: e.target.value })
             }
-            placeholder="+91 ..."
-            className="mt-2 w-full border-b border-[#E7E6E0] bg-transparent py-3 text-sm text-[#181A1C] outline-none transition-colors focus:border-[#192B45]"
+            placeholder="+91 …"
+            className="field"
           />
         </div>
       </div>
@@ -149,17 +187,18 @@ export function ContactForm() {
       <div>
         <label
           htmlFor="inquiryType"
-          className="block text-[11px] font-medium tracking-[0.18em] text-[#181A1C]/60 uppercase"
+          className="block font-medium text-ink/80"
         >
-          Inquiry Category
+          Inquiry category
         </label>
         <select
           id="inquiryType"
+          name="inquiryType"
           value={formData.inquiryType}
           onChange={(e) =>
             setFormData({ ...formData, inquiryType: e.target.value })
           }
-          className="mt-2 w-full border-b border-[#E7E6E0] bg-transparent py-3 text-sm text-[#181A1C] outline-none transition-colors focus:border-[#192B45]"
+          className="field"
         >
           <option>Pharmaceutical Distribution / Stockist</option>
           <option>Direct CFA / Wholesale Fulfilment</option>
@@ -172,29 +211,29 @@ export function ContactForm() {
       <div>
         <label
           htmlFor="message"
-          className="block text-[11px] font-medium tracking-[0.18em] text-[#181A1C]/60 uppercase"
+          className="block font-medium text-ink/80"
         >
           Message *
         </label>
         <textarea
           id="message"
+          name="message"
           rows={4}
           required
           value={formData.message}
           onChange={(e) =>
             setFormData({ ...formData, message: e.target.value })
           }
-          placeholder="Share your requirements..."
-          className="mt-2 w-full border-b border-[#E7E6E0] bg-transparent py-3 text-sm text-[#181A1C] outline-none transition-colors focus:border-[#192B45]"
+          placeholder="Share your requirements…"
+          className="field"
         />
       </div>
 
       <button
         type="submit"
-        className="editorial-link inline-flex items-center gap-3 border-b border-[#181A1C] pb-2 text-xs font-semibold tracking-[0.2em] text-[#181A1C] uppercase transition-colors hover:border-[#3158A5] hover:text-[#3158A5]"
+        className="btn btn-midnight w-full sm:w-auto"
       >
-        <span>Submit Inquiry</span>
-        <ArrowRight className="h-4 w-4" />
+        Send inquiry by email
       </button>
     </form>
   );

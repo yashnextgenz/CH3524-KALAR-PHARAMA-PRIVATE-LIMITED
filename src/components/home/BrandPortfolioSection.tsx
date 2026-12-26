@@ -1,147 +1,116 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowRight } from "lucide-react";
+import { animate, onScroll, splitText, stagger } from "animejs";
 import { BRAND_PORTFOLIO } from "@/data/company";
-import { Reveal } from "@/components/ui/TextReveal";
+import { Lines } from "@/components/ui/TextReveal";
+import { Ambient } from "@/components/ambient/Ambient";
+import { MoleculeWindow } from "@/components/layout/Night";
+import { useMotion, wipe } from "@/lib/motion";
 
-gsap.registerPlugin(ScrollTrigger);
-
+/** The five names are the picture. Reading or pointing at one shows its image. */
 export function BrandPortfolioSection() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [active, setActive] = useState(0);
+
+  const stage = useRef<HTMLDivElement>(null);
+  const last = useRef(0);
+
+  useMotion(listRef, ({ $, wide }) => {
+    $("li").forEach((row, idx) => {
+      const name = row.querySelector<HTMLElement>("[data-name]")!;
+      const { chars } = splitText(name, { chars: true });
+      animate(chars, {
+        y: { from: "105%", to: "0%" },
+        duration: 950,
+        delay: stagger(34),
+        ease: "out(4)",
+        autoplay: onScroll({ target: row, enter: "90% start", sync: "play none" }),
+      });
+      if (wide)
+        onScroll({ target: row, enter: "56% start", leave: "56% end", onEnter: () => setActive(idx) });
+    });
+  });
 
   useEffect(() => {
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (prefersReduced || !sectionRef.current || !trackRef.current) return;
-
-    const mm = gsap.matchMedia();
-    mm.add("(min-width: 1024px)", () => {
-      const track = trackRef.current;
-      if (!track) return;
-
-      const getScrollAmount = () => -(track.scrollWidth - window.innerWidth + 96);
-
-      gsap.to(track, {
-        x: getScrollAmount,
-        ease: "none",
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: "top top",
-          end: () => `+=${Math.abs(getScrollAmount())}`,
-          pin: true,
-          scrub: 1,
-          invalidateOnRefresh: true,
-        },
-      });
-    });
-
-    return () => mm.revert();
-  }, []);
+    if (!stage.current) return;
+    wipe([...stage.current.querySelectorAll<HTMLElement>("[data-layer]")], last.current, active);
+    last.current = active;
+  }, [active]);
 
   return (
-    <section
-      ref={sectionRef}
-      className="relative z-20 overflow-hidden border-t border-[#E7E6E0] bg-[#FFFFFF] py-16 text-[#181A1C] sm:py-24 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:py-14"
-    >
-      <div className="relative z-20 mx-auto w-full max-w-[1400px] px-6 lg:px-12">
-        <div className="mb-10 flex flex-col justify-between gap-6 border-b border-[#E7E6E0] pb-6 lg:mb-10 lg:flex-row lg:items-end">
-          <div>
-            <p className="mb-3 text-[11px] font-medium tracking-[0.22em] text-[#181A1C]/55 uppercase">
-              04 — Brand Portfolio
-            </p>
-            <h2 className="font-primary text-4xl leading-[1.06] font-light tracking-[-0.025em] sm:text-5xl">
-              Five brands.{" "}
-              <span className="font-editorial italic font-normal text-[#192B45]">
-                One shared commitment.
-              </span>
-            </h2>
-          </div>
-
-          <Link
-            href="/products"
-            className="editorial-link text-xs font-semibold tracking-[0.18em] text-[#181A1C] uppercase"
-          >
-            <span>All Brands</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
+    <section data-nav="/products" className="relative">
+      <Ambient scene="gallery" top="cross" bottom="soft" />
+      <div data-dna-scene="brands" className="wrap above pt-10 lg:pt-[8vh]">
+        <Lines
+          className="t-display text-midnight"
+          lines={[
+            "Five brands.",
+            <span key="b" className="t-serif italic">
+              One shared commitment.
+            </span>,
+          ]}
+        />
       </div>
 
-      {/* Desktop: Interaction B — Horizontal Scroll Gallery */}
-      <div className="relative z-20 hidden lg:block">
-        <div
-          ref={trackRef}
-          className="flex w-max items-stretch gap-12 pl-12 pr-24"
-        >
-          {BRAND_PORTFOLIO.map((brand) => (
-            <article
-              key={brand.slug}
-              className="group flex w-[40vw] max-w-[540px] shrink-0 flex-col justify-between border-r border-[#E7E6E0] pr-12 2xl:max-w-[680px]"
-            >
-              <div className="relative aspect-[16/9] max-h-[42vh] w-full overflow-hidden bg-[#F5F3ED]">
-                <Image
-                  src={brand.image}
-                  alt={`${brand.name} abstract editorial placeholder`}
-                  fill
-                  sizes="42vw"
-                  className="object-cover opacity-85 transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                />
-                <div
-                  className="absolute inset-0 bg-[#181A1C]/15"
-                  aria-hidden="true"
-                />
-                <span className="absolute top-5 left-5 bg-[#F5F3ED]/95 px-3 py-1 text-[11px] font-medium tracking-[0.2em] text-[#181A1C] uppercase">
-                  {brand.index}
+      <div
+        data-dna-scene="names"
+        className="wrap above mt-14 lg:mt-[24vh] lg:grid lg:grid-cols-12"
+      >
+        <ul ref={listRef} className="lg:col-span-6">
+          {BRAND_PORTFOLIO.map((brand, idx) => (
+            <li key={brand.slug}>
+              <Link
+                href={`/products#${brand.slug}`}
+                onPointerEnter={() => setActive(idx)}
+                onFocus={() => setActive(idx)}
+                className={`brand-row flex items-center justify-between gap-4 py-3 text-midnight transition-opacity duration-500 lg:justify-start lg:py-[2.4vh] ${
+                  idx === active ? "" : "lg:opacity-55"
+                }`}
+              >
+                <span data-clear className="line-mask">
+                  <span data-name className="t-serif block text-[clamp(2.25rem,10.4vw,4.5rem)] leading-none lg:text-[min(6.3vw,8.5rem)]">
+                    {brand.name}
+                  </span>
                 </span>
-              </div>
-
-              <div className="mt-6 space-y-2">
-                <h3 className="font-editorial text-4xl font-normal tracking-tight text-[#181A1C] xl:text-5xl">
-                  {brand.name}
-                </h3>
-                <p className="max-w-md text-sm leading-relaxed text-[#181A1C]/70">
-                  {brand.note}
-                </p>
-              </div>
-            </article>
+                <ArrowRight className="brand-arrow hidden h-9 w-9 shrink-0 stroke-1 lg:block" aria-hidden="true" />
+                <span className="photo block rounded-lg h-16 w-20 shrink-0 sm:h-24 sm:w-36 lg:hidden">
+                  <Image src={brand.image} alt="" fill sizes="144px" className="object-cover" />
+                </span>
+              </Link>
+            </li>
           ))}
+        </ul>
+
+        <div className="hidden lg:col-span-4 lg:col-start-9 lg:block">
+          <div className="sticky top-[16vh]">
+            <div ref={stage} className="relative aspect-[4/5] max-h-[72vh] w-full">
+              {BRAND_PORTFOLIO.map((brand, idx) => (
+                <div key={brand.slug} data-layer className={`photo absolute inset-0 rounded-[20px] ${idx ? "closed" : ""}`}>
+                  <div data-inner className="absolute inset-0">
+                    <Image src={brand.image} alt="" fill sizes="36vw" className="object-cover" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Mobile & Tablet: Clean Natural Vertical Scroll with Reveal Animations */}
-      <div className="relative z-20 mx-auto w-full max-w-[1400px] space-y-12 px-6 lg:hidden">
-        {BRAND_PORTFOLIO.map((brand, idx) => (
-          <Reveal key={brand.slug} delay={idx * 0.05}>
-            <article className="border-b border-[#E7E6E0] pb-10 last:border-b-0">
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F5F3ED]">
-                <Image
-                  src={brand.image}
-                  alt={`${brand.name} abstract editorial placeholder`}
-                  fill
-                  sizes="100vw"
-                  className="object-cover"
-                />
-                <span className="absolute top-4 left-4 bg-[#F5F3ED]/95 px-3 py-1 text-[10px] font-medium tracking-[0.2em] text-[#181A1C] uppercase">
-                  {brand.index}
-                </span>
-              </div>
-              <h3 className="mt-5 font-editorial text-4xl font-normal text-[#181A1C]">
-                {brand.name}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#181A1C]/65">
-                {brand.note}
-              </p>
-            </article>
-          </Reveal>
-        ))}
+      <div className="wrap above mt-10 lg:mt-16">
+        <p data-clear className="t-body max-w-[32rem] text-ink/75">
+          Specifications, therapeutic classification, and pack details will be
+          added as each brand&apos;s assets are released. Photographs are
+          illustrative and do not show product packaging.
+        </p>
+        <Link href="/products" className="link mt-3 text-midnight">
+          All brands
+        </Link>
       </div>
+      <MoleculeWindow />
     </section>
   );
 }

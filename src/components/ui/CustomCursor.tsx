@@ -1,22 +1,19 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
+import { REDUCED_MOTION, useMediaQuery } from "@/lib/useMediaQuery";
 
 export function CustomCursor() {
   const containerRef = useRef<HTMLDivElement>(null);
   const dotWrapRef = useRef<HTMLDivElement>(null);
   const dotInnerRef = useRef<HTMLDivElement>(null);
-  const [enabled, setEnabled] = useState(false);
+  const finePointer = useMediaQuery("(pointer: fine)");
+  const reduced = useMediaQuery(REDUCED_MOTION);
+  const enabled = finePointer && !reduced;
 
   useEffect(() => {
-    const isFinePointer = window.matchMedia("(pointer: fine)").matches;
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    if (!enabled) return;
 
-    if (!isFinePointer || prefersReduced) return;
-
-    setEnabled(true);
     document.documentElement.classList.add("has-custom-cursor");
 
     let hasMoved = false;
@@ -40,7 +37,11 @@ export function CustomCursor() {
         )
       );
 
+      // Form fields keep the native text caret and arrow.
+      const field = Boolean(target?.closest("input, textarea, select"));
+
       if (dotInnerRef.current) {
+        dotInnerRef.current.style.visibility = field ? "hidden" : "visible";
         dotInnerRef.current.style.transform = interactive
           ? "translate(-50%, -50%) scale(2)"
           : "translate(-50%, -50%) scale(1)";
@@ -63,7 +64,7 @@ export function CustomCursor() {
       window.removeEventListener("mousemove", onMouseMove);
       document.documentElement.removeEventListener("mouseleave", onMouseLeave);
     };
-  }, []);
+  }, [enabled]);
 
   if (!enabled) return null;
 

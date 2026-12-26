@@ -1,51 +1,88 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
+import { createTimeline, onScroll, splitText, stagger } from "animejs";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Reveal } from "@/components/ui/TextReveal";
+import { COMPANY } from "@/data/company";
+import { Lines } from "@/components/ui/TextReveal";
+import { useMotion } from "@/lib/motion";
 
+/** Closing composition. The molecule comes to rest under it like a horizon. */
 export function ContactCtaSection() {
+  const ref = useRef<HTMLElement>(null);
+
+  useMotion(ref, ({ $ }) => {
+    const [first, second] = $("[data-line]").map((line) => splitText(line, { words: true }).words);
+    const [invitation] = $("[data-invitation]");
+    const closing = createTimeline({
+      id: "Contact reveal",
+      autoplay: onScroll({ target: $("h2")[0], enter: "82% start", sync: "play none" }),
+    });
+    closing.add(first, {
+      id: "First line rises",
+      y: { from: "118%", to: "0%" },
+      duration: 1200,
+      delay: stagger(85),
+      ease: "out(4)",
+    }, 0);
+    closing.add(second, {
+      id: "Second line rises",
+      y: { from: "118%", to: "0%" },
+      duration: 1300,
+      delay: stagger(110),
+      ease: "out(4)",
+    }, 420);
+    closing.add(invitation, {
+      id: "Invitation",
+      opacity: { from: 0, to: 1 },
+      duration: 900,
+      ease: "out(2)",
+    }, 900);
+    closing.add($("[data-action]"), {
+      id: "Contact actions",
+      opacity: { from: 0, to: 1 },
+      x: { from: -22, to: 0 },
+      duration: 900,
+      delay: stagger(110),
+      ease: "out(4)",
+    }, 1050);
+    closing.init();
+  });
+
   return (
-    <section className="border-t border-[#E7E6E0] bg-[#F5F3ED] py-20 text-[#181A1C] sm:py-28 lg:py-44">
-      <div className="relative z-20 mx-auto max-w-[1400px] px-6 lg:px-12">
-        <div className="grid grid-cols-1 items-end gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-8">
-            <Reveal>
-              <p className="mb-6 text-[11px] font-medium tracking-[0.22em] text-[#181A1C]/55 uppercase">
-                Connect
-              </p>
-            </Reveal>
-            <Reveal delay={0.08}>
-              <h2 className="font-primary text-4xl leading-[1.06] font-light tracking-[-0.025em] sm:text-6xl lg:text-[4.25rem]">
-                Better access starts with{" "}
-                <span className="font-editorial italic font-normal text-[#192B45]">
-                  better connections.
-                </span>
-              </h2>
-            </Reveal>
-          </div>
-
-          <div className="lg:col-span-4 space-y-8">
-            <Reveal delay={0.14}>
-              <p className="text-base leading-relaxed text-[#181A1C]/70">
-                Let&apos;s explore how KALAR PHARMA can support your
-                pharmaceutical business requirements.
-              </p>
-            </Reveal>
-
-            <Reveal delay={0.2}>
-              <Link
-                href="/contact"
-                className="editorial-link inline-flex items-center gap-3 border-b border-[#181A1C] pb-2 text-xs font-semibold tracking-[0.2em] text-[#181A1C] uppercase transition-colors hover:border-[#3158A5] hover:text-[#3158A5]"
-              >
-                <span>Start a Conversation</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Reveal>
+    <section
+      ref={ref}
+      data-nav="/contact"
+      data-dna-scene="contact"
+      className="relative flex flex-col pt-10 pb-24 lg:min-h-[122svh] lg:pt-[24vh] lg:pb-0"
+    >
+      <div className="wrap above">
+        <Lines
+          staged
+          className="t-display"
+          lines={[
+            "Better access starts with",
+            <span key="b" className="t-serif italic">
+              better connections.
+            </span>,
+          ]}
+        />
+        <div className="mt-8 flex flex-col gap-8 lg:mt-10 lg:flex-row lg:items-center lg:gap-14">
+          <p data-invitation data-clear className="t-lead max-w-[30rem] text-ivory/85">
+            Let&apos;s explore how KALAR PHARMA can support your pharmaceutical
+            business requirements.
+          </p>
+          <div data-clear className="flex flex-wrap items-center gap-3">
+            <Link data-action href="/contact" className="btn btn-ivory">
+              Start a conversation
+            </Link>
+            <a data-action href={COMPANY.contact.phoneHref} className="btn btn-outline">
+              Call {COMPANY.contact.phone}
+            </a>
           </div>
         </div>
       </div>
+      <div data-dna-scene="rest" className="mt-auto h-px" aria-hidden="true" />
     </section>
   );
 }
