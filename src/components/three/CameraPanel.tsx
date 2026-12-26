@@ -67,9 +67,7 @@ export default function CameraPanel() {
             onChange={(e) => {
               shot[k] = Number(e.target.value);
               // Any change of layout rebuilds the path.
-              const mark = document.createElement("i");
-              document.querySelector("[data-dna-scene]")?.append(mark);
-              mark.remove();
+              window.dispatchEvent(new Event("resize"));
             }}
           />
           <span className="w-10 text-right">{f(shot[k])}</span>

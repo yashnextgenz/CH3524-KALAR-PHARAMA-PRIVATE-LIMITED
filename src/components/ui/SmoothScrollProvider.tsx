@@ -53,8 +53,8 @@ export function SmoothScrollProvider({
     const lenis = new Lenis({
       // The one inertia of the whole page. The camera has none of its own: page
       // and molecule gather speed, glide and settle as a single thing.
-      lerp: 0.075,
-      wheelMultiplier: 1.05,
+      lerp: 0.1,
+      wheelMultiplier: 1,
     });
     window.__lenis = lenis;
 

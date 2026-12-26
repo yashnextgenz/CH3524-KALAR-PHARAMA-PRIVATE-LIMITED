@@ -53,7 +53,7 @@ export function MoleculeWindow({ pose = "window" }: { pose?: string }) {
     <div
       data-dna-scene={pose}
       data-dna-window
-      className="h-[46svh] lg:hidden"
+      className="h-[38svh] lg:hidden"
       aria-hidden="true"
     />
   );

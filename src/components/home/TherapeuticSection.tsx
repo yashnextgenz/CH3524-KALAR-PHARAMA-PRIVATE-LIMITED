@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { animate, onScroll, splitText, stagger } from "animejs";
+import { animate, onScroll, splitText, stagger, utils } from "animejs";
 import { THERAPEUTIC_CATEGORIES } from "@/data/company";
 import { SegmentDiagram } from "@/components/graphics/SegmentDiagram";
 import { smoothScrollTo } from "@/components/ui/SmoothScrollProvider";
@@ -53,6 +53,7 @@ export function TherapeuticSection() {
       duration: 600,
       delay: stagger(22, { start: 220 }),
       ease: "out(3)",
+      onComplete: utils.cleanInlineStyles,
     });
   }, [active]);
 
@@ -67,7 +68,7 @@ export function TherapeuticSection() {
     <section data-nav="/therapeutics" className="relative">
       <div
         data-dna-scene="therapeutic"
-        className="wrap above flex flex-col justify-center pb-16 lg:min-h-svh lg:pb-0"
+        className="wrap above flex flex-col justify-center pb-16 lg:min-h-[78svh] lg:pb-0"
       >
         <Lines
           className="t-display max-w-[9.5em]"
@@ -83,7 +84,7 @@ export function TherapeuticSection() {
         ref={trackRef}
         data-dna-scene="segments"
         className="relative hidden lg:block"
-        style={{ height: `${COUNT * 90}svh` }}
+        style={{ height: `${COUNT * 75}svh` }}
       >
         <div className="sticky top-0 z-20 flex h-svh items-center">
           <div className="wrap grid grid-cols-12 items-center">

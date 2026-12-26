@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { animate, createTimeline, onScroll, splitText, stagger } from "animejs";
+import { animate, createTimeline, onScroll, splitText, stagger, utils } from "animejs";
 import { BUSINESS_SEGMENTS } from "@/data/company";
 import { useMotion, wipe } from "@/lib/motion";
 import { Lines, Photo } from "@/components/ui/TextReveal";
@@ -63,6 +63,7 @@ export function ExpertiseSection({ heading = true }: { heading?: boolean }) {
       const { words } = splitText(summary, { words: true });
       const tl = createTimeline({
         autoplay: onScroll({ target: chapter.querySelector("[data-copy]")!, enter: "78% start", sync: "play none" }),
+        onComplete: utils.cleanInlineStyles,
       });
       tl.add(number, { y: { from: "110%", to: "0%" }, duration: 900, ease: "out(4)" }, 0);
       tl.add(chapter.querySelector("[data-rule]")!, { scaleX: { from: 0, to: 1 }, duration: 1100, ease: "inOut(3)" }, 80);
@@ -148,7 +149,7 @@ export function ExpertiseSection({ heading = true }: { heading?: boolean }) {
               key={segment.number}
               data-chapter
               data-dna-scene={SCENES[i]}
-              className="lg:flex lg:min-h-[105svh] lg:flex-col lg:justify-center"
+              className="lg:flex lg:min-h-[90svh] lg:flex-col lg:justify-center"
             >
               {i === 2 && <MoleculeWindow pose="window-b" />}
               <div data-copy data-clear>

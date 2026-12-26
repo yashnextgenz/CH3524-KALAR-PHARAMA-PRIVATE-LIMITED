@@ -54,7 +54,7 @@ export function ContactCtaSection() {
       ref={ref}
       data-nav="/contact"
       data-dna-scene="contact"
-      className="relative flex flex-col pt-10 pb-24 lg:min-h-[122svh] lg:pt-[24vh] lg:pb-0"
+      className="relative flex flex-col pt-10 pb-24 lg:min-h-[106svh] lg:pt-[24vh] lg:pb-0"
     >
       <div className="wrap above">
         <Lines

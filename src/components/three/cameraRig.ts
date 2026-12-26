@@ -4,9 +4,16 @@ import { DNA_SHOTS, type CameraState, type Shot } from "./dnaChoreography";
 import { DNA_SIZE } from "./dnaModel";
 
 /** Screens of scrolling a move between two shots takes, when there is room. */
-const TRAVEL = 2.6;
+const TRAVEL = 1.8;
 /** A shot shorter than this is flown through instead of held. */
 const MIN_HOLD = 0.6;
+/**
+ * Screens of scrolling over which every change of speed or direction is spread.
+ * More is calmer, less keeps closer to each shot.
+ */
+const GLIDE = 1.5;
+/** Points of the path per screen. In between them it is a Catmull-Rom curve. */
+const POINTS = 24;
 /** Everything interpolated. Distance is kept as a logarithm: an even dolly. */
 export type Pose = CameraState & { azimuth: number };
 export const POSE_KEYS = [
@@ -17,7 +24,6 @@ interface Key {
   at: number;
   shot: string;
   pose: Pose;
-  slope: Pose;
 }
 
 export type Track = Key[];
@@ -57,76 +63,90 @@ export function buildTrack(scenes: HTMLElement[], size: "wide" | "compact"): Tra
       for (const k of Object.keys(drift) as (keyof CameraState)[])
         state[k] = shot[k] + (drift[k] ?? 0) * share;
       const pose = toPose(state, azimuth + orbit * share);
-      track.push({ at: when, shot: name, pose, slope: { ...pose } });
+      track.push({ at: when, shot: name, pose });
       return orbit * share;
     };
     push(at, 0);
     if (holds) azimuth += push(leave, 1);
   });
-  smooth(track);
   return track;
 }
 
 /**
- * Speeds at the keys (Fritsch and Carlson). A move that goes on in the same
- * direction flows through a key; one that turns back comes to rest there. The
- * path can never overshoot a shot.
+ * One property along the whole page. The shots are control points: the camera
+ * passes between them at an even speed, and three moving averages, one after the
+ * other, round every corner into a long curve (the same curve a cubic B-spline
+ * gives). Speed, direction and acceleration are all continuous, nothing can
+ * overshoot, and nothing is faster than the move strictly needs.
+ *
+ * The averages look as far ahead as behind on the page, never at time, so this
+ * adds no delay: it is the path that is smooth, not the following of it.
  */
-function smooth(track: Track) {
-  for (const k of POSE_KEYS)
-    track.forEach((key, i) => {
-      const before = track[i - 1];
-      const after = track[i + 1];
-      if (!before || !after) {
-        key.slope[k] = 0;
-        return;
-      }
-      const h0 = key.at - before.at;
-      const h1 = after.at - key.at;
-      const d0 = (key.pose[k] - before.pose[k]) / h0;
-      const d1 = (after.pose[k] - key.pose[k]) / h1;
-      const w0 = 2 * h1 + h0;
-      const w1 = h1 + 2 * h0;
-      key.slope[k] = d0 * d1 <= 0 ? 0 : (w0 + w1) / (w0 / d0 + w1 / d1);
-    });
+function curve(track: Track, key: keyof Pose, count: number, step: number): Float64Array {
+  let line: Float64Array = new Float64Array(count);
+  let k = 0;
+  for (let i = 0; i < count; i++) {
+    const at = track[0].at + i * step;
+    while (k < track.length - 2 && track[k + 1].at <= at) k++;
+    const a = track[k];
+    const b = track[k + 1] ?? a;
+    const t = b.at > a.at ? Math.min(1, (at - a.at) / (b.at - a.at)) : 0;
+    line[i] = a.pose[key] + (b.pose[key] - a.pose[key]) * t;
+  }
+  const reach = Math.round((GLIDE * POINTS) / 6);
+  for (let pass = 0; pass < 3; pass++) {
+    const next = new Float64Array(count);
+    for (let i = 0; i < count; i++) {
+      let sum = 0;
+      for (let j = i - reach; j <= i + reach; j++)
+        sum += line[Math.max(0, Math.min(count - 1, j))];
+      next[i] = sum / (2 * reach + 1);
+    }
+    line = next;
+  }
+  return line;
+}
+
+/** Reads a curve between its points. */
+function read(line: Float64Array, at: number) {
+  const last = line.length - 1;
+  const i = Math.max(0, Math.min(last - 1, Math.floor(at)));
+  const t = Math.max(0, Math.min(1, at - i));
+  const p1 = line[i];
+  const p2 = line[Math.min(last, i + 1)];
+  const p0 = line[Math.max(0, i - 1)];
+  const p3 = line[Math.min(last, i + 2)];
+  return (
+    p1 +
+    0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))
+  );
 }
 
 /**
  * The whole flight as one Anime.js timeline, a pixel of scroll for a millisecond
- * of time. Seeking it is a pure function of the scroll position, so it is always
- * in step with the page and runs the same way back.
- *
- * Each property eases into its next value with the speed it already has and the
- * speed it needs afterwards, so the camera never stops at a shot unless the path
- * turns there.
+ * of time. The path is worked out here, once per layout; a frame only reads it.
+ * Seeking is a pure function of the scroll position, so the camera is always in
+ * step with the page, has no inertia of its own, and runs the same way back.
  */
 export function cameraStory(track: Track, pose: Pose): Timeline {
   Object.assign(pose, track[0].pose);
   const story = createTimeline({ id: "DNA camera story", autoplay: false });
-  track.forEach((a, i) => {
-    const b = track[i + 1];
-    if (!b) return;
-    const h = b.at - a.at;
-    const move: Record<string, object> = {};
-    for (const k of POSE_KEYS) {
-      const from = a.pose[k];
-      const to = b.pose[k];
-      const span = to - from;
-      if (!span) continue;
-      const out = (a.slope[k] * h) / span;
-      const into = (b.slope[k] * h) / span;
-      const ease = (t: number) => {
-        const t3 = t * t * t;
-        return (
-          t3 * (10 + t * (6 * t - 15)) +
-          out * (t + t3 * (-6 + t * (8 - 3 * t))) +
-          into * t3 * (-4 + t * (7 - 3 * t))
-        );
-      };
-      move[k] = { from, to, ease };
-    }
-    story.add(pose, { ...move, duration: h, composition: "none" }, a.at);
-  });
+  const step = window.innerHeight / POINTS;
+  // Runs on past the last shot, so the camera glides into it as into any other.
+  const last = track[track.length - 1].at;
+  if (last <= 0) return story.init();
+  const length = last + (GLIDE / 2) * window.innerHeight;
+  const count = Math.ceil(length / step) + 1;
+  const move: Record<string, object> = {};
+  for (const key of POSE_KEYS) {
+    const line = curve(track, key, count, step);
+    move[key] = {
+      from: 0,
+      to: length / step,
+      modifier: (at: number) => read(line, at),
+    };
+  }
+  story.add(pose, { ...move, duration: length, ease: "linear", composition: "none" }, 0);
   return story.init();
 }
 

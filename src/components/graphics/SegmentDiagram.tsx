@@ -22,6 +22,16 @@ function scatter(count: number, seed: number) {
   return Array.from({ length: count }, () => [next(), next(), next()] as const);
 }
 
+/** Marks that appear together, so they are faded as one and not one by one. */
+function together<T>(items: T[], moment: (item: T, i: number) => number) {
+  const groups = new Map<number, [T, number][]>();
+  items.forEach((item, i) => {
+    const at = f(moment(item, i));
+    groups.set(at, [...(groups.get(at) ?? []), [item, i]]);
+  });
+  return [...groups];
+}
+
 function Label({
   x, y, to, children, end = false, d = 0.9,
 }: {
@@ -96,8 +106,12 @@ function Bacterium() {
           stroke={IVORY}
           strokeWidth={3}
         />
-        {ribosomes.map(([x, y], i) => (
-          <circle key={i} className="pop" style={delay(0.8 + i * 0.015)} cx={f(x)} cy={f(y)} r={4.2} fill={COBALT} stroke={SKY} strokeWidth={0.8} />
+        {together(ribosomes, (_, i) => 0.8 + i * 0.015).map(([at, marks]) => (
+          <g key={at} className="pop" style={delay(at)} fill={COBALT} stroke={SKY} strokeWidth={0.8}>
+            {marks.map(([[x, y], i]) => (
+              <circle key={i} cx={f(x)} cy={f(y)} r={4.2} />
+            ))}
+          </g>
         ))}
       </g>
       <Label x={420} y={78} to={[402, 152]}>Cell wall</Label>
@@ -175,9 +189,11 @@ function BloodTube() {
         <rect className="pop" style={delay(0.2)} x={120} y={128} width={120} height={212} fill={SKY} fillOpacity={0.34} />
         <rect className="pop" style={delay(0.45)} x={120} y={340} width={120} height={20} fill={IVORY} />
         <rect className="pop" style={delay(0.6)} x={120} y={360} width={120} height={170} fill={COBALT} />
-        {packed.map(([x, y], i) => (
-          <ellipse key={i} className="pop" style={delay(0.7)} cx={f(x)} cy={f(y)} rx={6} ry={3.4} fill={NAVY} fillOpacity={0.4} transform={`rotate(${(i * 53) % 180} ${f(x)} ${f(y)})`} />
-        ))}
+        <g className="pop" style={delay(0.7)} fill={NAVY} fillOpacity={0.4}>
+          {packed.map(([x, y], i) => (
+            <ellipse key={i} cx={f(x)} cy={f(y)} rx={6} ry={3.4} transform={`rotate(${(i * 53) % 180} ${f(x)} ${f(y)})`} />
+          ))}
+        </g>
       </g>
       <path className="draw" pathLength={1} d="M124 84V460a56 56 0 0 0 112 0V84" fill="none" stroke={IVORY} strokeWidth={2} />
       <rect className="draw" pathLength={1} x={112} y={56} width={136} height={34} rx={7} fill="none" stroke={IVORY} strokeWidth={2} />
@@ -231,8 +247,12 @@ function Capsule() {
         <path className="draw" pathLength={1} d="M222 196V122a78 78 0 0 1 156 0V196" fill="none" stroke={IVORY} strokeWidth={2} />
         <ellipse className="draw" pathLength={1} cx={300} cy={196} rx={78} ry={15} fill={NAVY} stroke={IVORY} strokeWidth={2} />
       </g>
-      {granules.map(([x, y, r, c], i) => (
-        <circle key={i} className="pop" style={delay(0.5 + (y - 238) / 260)} cx={f(x)} cy={f(y)} r={f(r)} fill={c} />
+      {together(granules, ([, y]) => 0.5 + (y - 238) / 260).map(([at, marks]) => (
+        <g key={at} className="pop" style={delay(at)}>
+          {marks.map(([[x, y, r, c], i]) => (
+            <circle key={i} cx={f(x)} cy={f(y)} r={f(r)} fill={c} />
+          ))}
+        </g>
       ))}
       <g className="slide" style={{ "--from": "-92px" } as React.CSSProperties}>
         <path className="pop" d="M230 404V500a70 70 0 0 0 140 0V404a70 13 0 0 1-140 0Z" fill={`url(#${shell})`} />

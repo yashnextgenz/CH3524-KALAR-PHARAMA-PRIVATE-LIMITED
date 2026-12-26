@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type DependencyList, type RefObject } from "react";
+import { useEffect, useRef, type DependencyList, type RefObject } from "react";
 import { createScope, cubicBezier, utils, animate } from "animejs";
 import { REDUCED_MOTION } from "@/lib/useMediaQuery";
 
@@ -43,34 +43,58 @@ export interface MotionContext {
   $: <T extends Element = HTMLElement>(selector: string) => T[];
 }
 
+/** Calls back once, when the element is within a screen of being seen. */
+function whenNear(el: Element, run: () => void) {
+  const watch = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      watch.disconnect();
+      run();
+    },
+    { rootMargin: "100% 0px" }
+  );
+  watch.observe(el);
+  return () => watch.disconnect();
+}
+
 /**
  * Runs `setup` in a scope of its own and undoes everything it made on unmount or
  * when the layout changes. With reduced motion it never runs: the markup itself
  * is the finished state.
+ *
+ * It waits until the element is a screen away. Nothing further down the page is
+ * split, measured or held in a starting state before it is needed.
  */
 export function useMotion(
   ref: RefObject<HTMLElement | null>,
   setup: (context: MotionContext) => void | (() => void),
   deps: DependencyList = []
 ) {
+  const near = useRef(false);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
     let scope: ReturnType<typeof createScope> | undefined;
-    const cancel = whenReady(() => {
-      scope = createScope({
-        root,
-        mediaQueries: { wide: "(min-width: 1024px)", still: REDUCED_MOTION },
-      }).add((self) => {
-        if (!self || self.matches.still) return;
-        return setup({
+    let cancel = () => {};
+    const start = () => {
+      near.current = true;
+      cancel = whenReady(() => {
+        scope = createScope({
           root,
-          wide: Boolean(self.matches.wide),
-          $: (selector) => [...root.querySelectorAll(selector)] as never[],
+          mediaQueries: { wide: "(min-width: 1024px)", still: REDUCED_MOTION },
+        }).add((self) => {
+          if (!self || self.matches.still) return;
+          return setup({
+            root,
+            wide: Boolean(self.matches.wide),
+            $: (selector) => [...root.querySelectorAll(selector)] as never[],
+          });
         });
       });
-    });
+    };
+    const unwatch = near.current ? start() : whenNear(root, start);
     return () => {
+      unwatch?.();
       cancel();
       scope?.revert();
     };

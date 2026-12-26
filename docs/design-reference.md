@@ -35,7 +35,7 @@ The page moves night, dawn, day, night, dawn, day, night. The molecule is one ob
 
 **Rendering.** Procedural geometry and surface maps, physically based materials, instancing, soft shadows, ambient occlusion, a faint light along the bonds, a shaft of light and fine particles at night. Shadows are redrawn on every second frame, and pixels only test the text blocks that are on screen; keep both, they pay for the rest. Water, planar reflections, flow maps and fractal trees are left out: they would add cost without explaining anything.
 
-**Grounds.** The passages run navy, slate, cool grey, ivory over 1.3 screens. Long daylight stretches drift between ivory and a light cool grey (`.ground-cool`).
+**Grounds.** The passages run navy, slate, cool grey, ivory over 0.84 of a screen (0.6 on phones, `--fade`). Empty scrolling is kept short on purpose: from the end of the hero copy to the next headline the camera makes its one long pull back, about 2 screens (`.hero-track`), and no other stretch without content is taller than about one screen. Long daylight stretches drift between ivory and a light cool grey (`.ground-cool`).
 
 **Background light.** Soft lights drift slowly behind each main section and follow the scroll. They sit below the molecule, rest while off screen, and only follow the scroll with reduced motion. The scenes are defined in `src/components/ambient/scenes.ts`.
 
@@ -100,18 +100,18 @@ The storyboard is `src/components/three/dnaChoreography.ts`; the path is built a
 
 | Part | Shots on the home page | What it shows |
 | --- | --- | --- |
-| 1. Opening | `hero`, `establish` | Close beside the headline, then back to the complete structure, corner to corner, once the copy has left |
-| 2. Approach | `approach`, `introduction`, `story`, `business` | One outer strand, then along the ladder |
-| 3. Inspection | `inspect`, `therapeutic` | Base plates, nodes, rods and arms |
-| 4. Orbit | `segments`, `emerge`, `brands` | Round to the far side while the four segments play |
+| 1. Discovery | `hero`, `macro`, `establish`, `approach` | A close-up of strand and bonds, then one long pull back, through a three-quarter view, to the complete structure over the sunrise. Only here: no other section repeats it |
+| 2. Tracking | `introduction` to `formulations` | Slowly down the ladder, upright, beside the copy |
+| 3. Inspection | `inspect`, `therapeutic` | A second, quieter close-up: base plates, nodes, rods and arms |
+| 4. Orbit | `segments`, `emerge`, `brands` | A slow part of a turn while the four segments play |
 | 5. Reveal | `distribution`, `reveal`, `mission`, `contact` | Back out to the complete structure |
 
 Rules:
 
 1. **The camera moves, not the molecule.** Closer means a real dolly; the lens stays at 30°.
 2. **It always looks at its subject.** Making room for copy is a lens shift, so the subject never distorts.
-3. **It keeps gliding, and it is never late.** The path flows through a shot instead of stopping at it; it rests only where a block is long enough to be read, or where it turns. Lenis (`lerp: 0.075`) is the only inertia, so the page and the DNA slow down together. No spring or damping follows the scroll.
-4. **One way round.** It never swings back, and scrolling up retraces the same flight.
+3. **It keeps gliding, and it is never late.** Shots are control points of one long curve, not stops: the speed between them is even and every change of it is spread over 1.5 screens (`GLIDE`). The curve smooths the path over the page, not over time. Lenis (`lerp: 0.1`) is the only inertia. No spring or damping follows the scroll.
+4. **One way round, and less than one full turn over the whole page.** Neighbouring shots under a screen apart differ in one thing, not in four. It never swings back, and scrolling up retraces the same flight.
 5. **Give copy its own space.** Place the molecule in the gap between columns; receding behind words is for the moments in between.
 
 To adjust a shot, run `next dev` and open the homepage with `?camera`. The panel shows position, target, distance and shot name, and edits the current shot live. It is not part of the production build.

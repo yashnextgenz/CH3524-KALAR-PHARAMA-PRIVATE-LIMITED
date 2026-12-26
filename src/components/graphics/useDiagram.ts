@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { createTimeline, onScroll, type Timeline } from "animejs";
+import { createTimeline, onScroll, utils, type Timeline } from "animejs";
 import { useMotion } from "@/lib/motion";
 
 /** Each mark carries its own cue, in seconds, as `--d`. */
@@ -14,10 +14,13 @@ const cue = (fallback: number) => (el: unknown) =>
 export function useDiagram(ref: RefObject<HTMLElement | null>, on?: boolean) {
   const drawing = useRef<Timeline | null>(null);
   const cued = on !== undefined;
+  const wanted = useRef(on);
 
   useMotion(ref, ({ root, $ }) => {
     const tl = createTimeline({
       autoplay: cued ? false : onScroll({ target: root, enter: "72% start", sync: "play none" }),
+      // The finished drawing is the plain markup, and costs nothing to keep.
+      onComplete: utils.cleanInlineStyles,
     });
     const lines = $(".draw");
     const marks = $(".pop");
@@ -31,12 +34,15 @@ export function useDiagram(ref: RefObject<HTMLElement | null>, on?: boolean) {
     );
     tl.init();
     drawing.current = tl;
+    // Its turn may have come before it was near enough to be prepared.
+    if (wanted.current) tl.restart();
     return () => {
       drawing.current = null;
     };
   }, [cued]);
 
   useEffect(() => {
+    wanted.current = on;
     if (on) drawing.current?.restart();
   }, [on]);
 }

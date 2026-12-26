@@ -4,7 +4,9 @@ import { Blend } from "@/components/ambient/Blend";
 import { Ambient } from "@/components/ambient/Ambient";
 import Image from "next/image";
 import { AboutOpening, Growth, Purpose, Values } from "@/components/chapters/about";
+import { Glance, Onward, Questions } from "@/components/chapters/glance";
 import { NextChapter } from "@/components/chapters/NextChapter";
+import { Leadership, Record, Story } from "@/components/chapters/profile";
 import { Lines, Photo } from "@/components/ui/TextReveal";
 
 export const metadata: Metadata = {
@@ -19,6 +21,7 @@ export default function AboutPage() {
       <div className="relative">
         <Ambient scene="daylight" bottom="soft" />
         <AboutOpening />
+        <Glance />
 
         {/* Who we are */}
         <section className="wrap above grid gap-10 pt-24 lg:grid-cols-12 lg:items-center lg:gap-0 lg:pt-[22vh]">
@@ -45,10 +48,17 @@ export default function AboutPage() {
           </div>
         </section>
 
+        <Story />
         <Purpose />
-        <Values />
+        <div id="values" className="scroll-mt-10">
+          <Values />
+        </div>
+        <Leadership />
+        <Questions />
+        <Record />
       </div>
       <Growth />
+      <Onward />
       <Blend from="mist" to="night" />
       <NextChapter href="/our-business" title="Our business" />
     </>

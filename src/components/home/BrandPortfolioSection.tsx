@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { animate, onScroll, splitText, stagger } from "animejs";
+import { animate, onScroll, splitText, stagger, utils } from "animejs";
 import { BRAND_PORTFOLIO } from "@/data/company";
 import { Lines } from "@/components/ui/TextReveal";
 import { Ambient } from "@/components/ambient/Ambient";
@@ -29,6 +29,7 @@ export function BrandPortfolioSection() {
         delay: stagger(34),
         ease: "out(4)",
         autoplay: onScroll({ target: row, enter: "90% start", sync: "play none" }),
+        onComplete: utils.cleanInlineStyles,
       });
       if (wide)
         onScroll({ target: row, enter: "56% start", leave: "56% end", onEnter: () => setActive(idx) });
