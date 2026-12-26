@@ -1,22 +1,30 @@
 @import "tailwindcss";
+@import "./ambient.css";
 
 @theme inline {
   --color-ivory: #F5F3ED;
-  --color-pure-white: #FFFFFF;
+  --color-mist: #E3E7EC;
   --color-ink: #181A1C;
+  --color-night: #0B1730;
+  --color-deep: #10264A;
   --color-midnight: #192B45;
-  --color-sage: #A4B2A0;
-  --color-soft-grey: #E7E6E0;
   --color-cobalt: #3158A5;
+  --color-sky: #A9C0EC;
 
-  --font-sans: var(--font-manrope), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument), Georgia, "Times New Roman", serif;
-  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-host), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
 }
 
 :root {
-  --background: #F5F3ED;
-  --foreground: #181A1C;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Height of the passage between night and day */
+  --fade: 75svh;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --fade: 130svh;
+  }
 }
 
 html {
@@ -27,74 +35,464 @@ html {
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-body);
+  font-family: var(--font-sans);
   max-width: 100%;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-.font-editorial {
-  font-family: var(--font-serif);
+@layer components {
+/* ---------- Layout ---------- */
+
+.wrap {
+  width: 100%;
+  max-width: 105rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 
-.font-primary {
-  font-family: var(--font-sans);
+/* The same measure for grids whose columns carry their own gutter */
+.frame {
+  width: 100%;
+  max-width: 105rem;
+  margin-inline: auto;
 }
 
-/* Minimalist scrollbar */
-::-webkit-scrollbar {
-  width: 5px;
+:root {
+  --gutter: 1.25rem;
 }
 
-::-webkit-scrollbar-track {
-  background: #F5F3ED;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #181A1C;
-}
-
-/* Hide default cursor on fine-pointer desktop when custom cursor is active */
-@media (pointer: fine) {
-  html.has-custom-cursor,
-  html.has-custom-cursor * {
-    cursor: none !important;
+@media (min-width: 640px) {
+  :root {
+    --gutter: 2.5rem;
   }
 }
 
-/* Refined editorial underline link */
-.editorial-link {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+@media (min-width: 1024px) {
+  :root {
+    --gutter: 4vw;
+  }
 }
 
-.editorial-link::after {
+/* Content. The molecule (z 10) always passes behind it. */
+.above {
+  position: relative;
+  z-index: 20;
+}
+
+/* ---------- Type ---------- */
+
+.t-mega {
+  font-size: clamp(3rem, min(14.2vw, 11svh), 6rem);
+  line-height: 0.98;
+  font-weight: 300;
+  letter-spacing: -0.045em;
+}
+
+.t-display {
+  font-size: clamp(2.375rem, 9.6vw, 4rem);
+  line-height: 1.02;
+  font-weight: 300;
+  letter-spacing: -0.04em;
+}
+
+.t-title {
+  font-size: clamp(1.75rem, 3.1vw, 3.5rem);
+  line-height: 1.08;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.t-lead {
+  font-size: clamp(1.125rem, 1.45vw, 1.5rem);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+.t-body {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.t-serif {
+  font-family: var(--font-serif);
+  font-weight: 300;
+  letter-spacing: -0.035em;
+}
+
+@media (min-width: 1024px) {
+  .t-mega {
+    font-size: min(8.4vw, 17svh, 11rem);
+  }
+
+  .t-display {
+    font-size: min(5.6vw, 7.5rem);
+  }
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* ---------- Ground ---------- */
+
+/* Plain night. The light in it comes from components/ambient */
+.ground-night {
+  background-color: #0B1730;
+}
+
+/* The small-screen menu stands still, so its light is painted in */
+.ground-night.fixed::before {
   content: "";
   position: absolute;
-  left: 0;
-  bottom: -3px;
-  width: 100%;
-  height: 1px;
-  background-color: currentColor;
-  transform: scaleX(0);
-  transform-origin: right;
-  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(70vw 90svh at 90% 34%, rgb(15 66 192 / 0.4), transparent 70%),
+    radial-gradient(60vw 80svh at 4% 72%, rgb(52 82 128 / 0.5), transparent 70%);
+  mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
 }
 
-.editorial-link:hover::after {
-  transform: scaleX(1);
-  transform-origin: left;
+.ground-dawn {
+  background: var(--grain), linear-gradient(
+    180deg,
+    #0B1730 0%,
+    #0f1e3b 9%,
+    #1a2c4d 20%,
+    #2f4467 32%,
+    #4f6484 44%,
+    #7788a1 55%,
+    #a2abb6 66%,
+    #c5cacf 77%,
+    #dfe1e2 87%,
+    #efeeea 95%,
+    #F5F3ED 100%
+  );
 }
 
-@media (min-width: 1920px) {
-  .max-w-\[1400px\] {
-    max-width: 1680px;
+.ground-dusk {
+  background: var(--grain), linear-gradient(
+    0deg,
+    #0B1730 0%,
+    #0f1e3b 9%,
+    #1a2c4d 20%,
+    #2f4467 32%,
+    #4f6484 44%,
+    #7788a1 55%,
+    #a2abb6 66%,
+    #c5cacf 77%,
+    #dfe1e2 87%,
+    #efeeea 95%,
+    #F5F3ED 100%
+  );
+}
+
+/* Daylight drifts too: ivory, a soft neutral white, a light cool grey */
+.ground-cool {
+  background: linear-gradient(
+    180deg,
+    rgb(229 233 237 / 0) 0%,
+    rgb(229 233 237 / 0.25) 12%,
+    rgb(229 233 237 / 0.75) 30%,
+    #E5E9ED 50%,
+    rgb(229 233 237 / 0.75) 70%,
+    rgb(229 233 237 / 0.25) 88%,
+    rgb(229 233 237 / 0) 100%
+  );
+}
+
+/* ---------- Hero ---------- */
+
+/*
+ * Copy and photograph fill the first screen. The track goes on below them, so
+ * the complete molecule has the page to itself before the camera moves in.
+ */
+.hero-track {
+  position: relative;
+  min-height: 100svh;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-track {
+    min-height: 165svh;
   }
+
+  @media (min-width: 1024px) {
+    .hero-track {
+      min-height: 200svh;
+    }
+  }
+}
+
+/* ---------- Photography: natural colour, plain frames ---------- */
+
+.photo {
+  position: relative;
+  /* Not hidden: that would make the frame the scroller view() measures. */
+  overflow: clip;
+  isolation: isolate;
+  background: #dfe3e8;
+}
+
+/* The picture drifts inside its frame with the scroll, off the main thread. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .photo-drift {
+      animation: photo-drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes photo-drift {
+  from {
+    transform: translateY(-5%);
+  }
+  to {
+    transform: translateY(5%);
+  }
+}
+
+/* ---------- Links and buttons ---------- */
+
+.link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  font-weight: 500;
+  background: linear-gradient(currentColor, currentColor) 0 calc(50% + 0.8em) / 100% 1px
+    no-repeat;
+  transition: background-size 0.5s var(--ease), color 0.3s ease;
+}
+
+.link:hover {
+  animation: link-redraw 0.7s var(--ease);
+}
+
+@keyframes link-redraw {
+  from {
+    background-size: 0% 1px;
+  }
+}
+
+.btn {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  border-radius: 999px;
+  padding: 0 1.75rem;
+  font-size: 1rem;
+  font-weight: 500;
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease,
+    transform 0.2s ease;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn-ivory {
+  background: #F5F3ED;
+  color: #192B45;
+}
+
+.btn-ivory:hover {
+  background: #A9C0EC;
+}
+
+.btn-outline {
+  border: 1px solid rgb(245 243 237 / 0.45);
+  color: #F5F3ED;
+}
+
+.btn-outline:hover {
+  border-color: #F5F3ED;
+  background: rgb(245 243 237 / 0.1);
+}
+
+.btn-midnight {
+  background: #192B45;
+  color: #F5F3ED;
+}
+
+.btn-midnight:hover {
+  background: #3158A5;
+}
+
+.btn-line {
+  border: 1px solid #192B45;
+  color: #192B45;
+}
+
+.btn-line:hover {
+  background: #192B45;
+  color: #F5F3ED;
+}
+
+a,
+button {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid #3158A5;
+  outline-offset: 4px;
+}
+
+.on-dark :focus-visible,
+.on-dark:focus-visible {
+  outline-color: #F5F3ED;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  background: #192B45;
+  color: #F5F3ED;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* ---------- Opening sequence: CSS, so it starts at first paint ---------- */
+
+/* Line mask with room for descenders and italic overhang */
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding: 0.06em 0.12em 0.22em 0;
+  margin-bottom: -0.28em;
+}
+
+@keyframes enter-line {
+  from {
+    transform: translateY(118%);
+  }
+}
+
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes enter-photo {
+  from {
+    transform: scale(1.09);
+    opacity: 0;
+  }
+}
+
+.enter-line {
+  display: block;
+  animation: enter-line 1.3s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 120ms + 120ms);
+}
+
+/* Held for the hero timeline. Shown regardless after 3 s, should a script fail */
+.enter-late {
+  animation: enter-fade 0.6s ease 3s both;
+}
+
+.enter-fade {
+  animation: enter-fade 1.2s ease both;
+  animation-delay: calc(var(--i, 0) * 120ms + 700ms);
+}
+
+.enter-photo {
+  animation: enter-photo 2.8s var(--ease) both;
+}
+
+/* ---------- Diagrams: lines draw, then marks and labels appear ---------- */
+
+.dg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.dg text {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  fill: currentColor;
+}
+
+@media (max-width: 1023px) {
+  .dg text {
+    font-size: 25px;
+  }
+}
+
+.dg .draw {
+  stroke-dasharray: 1;
+}
+
+/* Marks on the map grow from their own middle */
+.from-centre {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Pictures waiting behind the one on stage, see `wipe` in lib/motion.ts */
+.closed {
+  clip-path: inset(100% 0% 0% 0% round 20px);
+}
+
+/* Pointing at a brand moves the name aside for its arrow */
+.brand-row [data-name] {
+  transition: translate 0.5s var(--ease);
+}
+
+.brand-arrow {
+  opacity: 0;
+  translate: -1.5rem 0;
+  transition: opacity 0.3s ease, translate 0.5s var(--ease);
+}
+
+.brand-row:hover .brand-arrow,
+.brand-row:focus-visible .brand-arrow {
+  opacity: 1;
+  translate: 0.75rem 0;
+}
+
+/* ---------- Form ---------- */
+
+.field {
+  margin-top: 0.5rem;
+  width: 100%;
+  min-height: 3.25rem;
+  border-bottom: 1px solid #7c8088;
+  background-color: transparent;
+  padding: 0.75rem 0;
+  color: #181A1C;
+  font-size: 1.125rem;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.field:focus {
+  border-color: #3158A5;
+  box-shadow: 0 1px 0 #3158A5;
+  outline: none;
+}
+
+.field::placeholder {
+  color: #63676d;
+}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -102,7 +500,71 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+}
+
+/* ---------- Inner pages: openings, in CSS so they start at first paint ---------- */
+
+@layer components {
+  .enter-draw {
+    stroke-dasharray: 1;
+    animation: enter-draw 1.5s var(--ease) both;
+    animation-delay: var(--d, 0s);
+  }
+
+  .enter-mark {
+    animation: enter-fade 0.7s ease both;
+    animation-delay: var(--d, 0s);
+  }
+
+  .enter-wipe {
+    animation: enter-wipe 1.5s cubic-bezier(0.76, 0, 0.18, 1) both;
+    animation-delay: var(--d, 0s);
+  }
+
+  .enter-rule {
+    animation: enter-rule 1.4s cubic-bezier(0.65, 0, 0.2, 1) both;
+    animation-delay: var(--d, 0s);
+  }
+
+  /* The blister strip on the brands page: one cavity opens as it is pointed at */
+  .cavity {
+    flex: 1 1 0%;
+    transition: flex-grow 0.7s var(--ease);
+  }
+
+  .cavity[data-open="true"] {
+    flex-grow: 2.6;
+  }
+}
+
+@keyframes enter-draw {
+  from {
+    stroke-dashoffset: 1.002;
+  }
+}
+
+@keyframes enter-wipe {
+  from {
+    clip-path: inset(0% 0% 100% 0% round 20px);
+  }
+  to {
+    clip-path: inset(0% 0% 0% 0% round 20px);
+  }
+}
+
+@keyframes enter-rule {
+  from {
+    transform: scale(var(--sx, 0), var(--sy, 1));
   }
 }

@@ -1,171 +1,250 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
-import { Menu, X } from "lucide-react";
-import { NAV_LINKS } from "@/data/company";
+import { animate, createTimeline, stagger, utils } from "animejs";
+import { COMPANY, NAV_LINKS } from "@/data/company";
 import { KalarLogo } from "@/components/ui/KalarLogo";
+import { prefersStill } from "@/lib/motion";
+
+const HEADER_LINE = 40;
+
+/** Pages that open on dark ground, so the header is right from the first paint. */
+const DARK_OPENINGS = ["/", "/our-business", "/therapeutics", "/distribution"];
+
+/** Is the page dark behind the header? Passages switch at their midpoint. */
+function readGround() {
+  return [...document.querySelectorAll<HTMLElement>("[data-night]")].some((el) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    const half = (kind: string) =>
+      (el.querySelector<HTMLElement>(`[data-passage="${kind}"]`)?.offsetHeight ?? 0) / 2;
+    return top + half("dusk") <= HEADER_LINE && bottom - half("dawn") > HEADER_LINE;
+  });
+}
 
 export function Navbar() {
   const pathname = usePathname();
+  const [night, setNight] = useState(DARK_OPENINGS.includes(pathname));
   const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  // All main pages open with dark atmospheric photography headers
-  const isDarkHeader =
-    pathname === "/" ||
-    pathname === "/about" ||
-    pathname === "/our-business" ||
-    pathname === "/products" ||
-    pathname === "/distribution" ||
-    pathname === "/contact" ||
-    pathname === "/privacy-policy" ||
-    pathname === "/terms";
+  const [section, setSection] = useState<string | null>(null);
+  // Remembering where the menu was opened closes it on any navigation.
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const open = openedOn === pathname;
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 48);
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      setNight(readGround());
+      setScrolled(window.scrollY > 40);
+      if (pathname !== "/") return;
+      const mid = window.innerHeight / 2;
+      const current = [...document.querySelectorAll<HTMLElement>("main [data-nav]")].find(
+        (el) => {
+          const { top, bottom } = el.getBoundingClientRect();
+          return top <= mid && bottom > mid;
+        }
+      );
+      setSection(current?.dataset.nav ?? null);
     };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    setMobileOpen(false);
+    const queue = () => {
+      frame ||= requestAnimationFrame(read);
+    };
+    queue();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+    };
   }, [pathname]);
 
-  const useLightText = isDarkHeader && !scrolled && !mobileOpen;
+  useEffect(() => {
+    if (!open) return;
+    const toggle = toggleRef.current;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenedOn(null);
+        toggle?.focus();
+      }
+      // Keep Tab inside the open menu and its toggle.
+      if (e.key !== "Tab" || !toggle) return;
+      const items = [toggle, ...(menuRef.current?.querySelectorAll<HTMLElement>("a") ?? [])];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      e.preventDefault();
+      items[(at + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+    };
+    document.documentElement.style.overflow = "hidden";
+    window.__lenis?.stop();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.documentElement.style.overflow = "";
+      window.__lenis?.start();
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  // The menu is a sheet that comes down with its links following it.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (!menu || open === wasOpen.current) return;
+    wasOpen.current = open;
+    const shut = "inset(0% 0% 100% 0%)";
+    const wide = "inset(0% 0% 0% 0%)";
+    if (prefersStill()) {
+      utils.set(menu, { clipPath: open ? wide : shut, visibility: open ? "visible" : "hidden" });
+      return;
+    }
+    utils.set(menu, { visibility: "visible" });
+    if (!open) {
+      const closing = animate(menu, {
+        clipPath: shut,
+        duration: 480,
+        ease: "inOut(3)",
+        onComplete: () => utils.set(menu, { visibility: "hidden" }),
+      });
+      return () => {
+        closing.pause();
+      };
+    }
+    const opening = createTimeline({ id: "Menu opens" });
+    opening.add(menu, { id: "Sheet comes down", clipPath: wide, duration: 650, ease: "inOut(4)" }, 0);
+    opening.add(menu.querySelectorAll("[data-menu-item]"), {
+      id: "Links follow",
+      y: { from: 34, to: 0 },
+      opacity: { from: 0, to: 1 },
+      duration: 700,
+      delay: stagger(45),
+      ease: "out(4)",
+    }, 220);
+    opening.init();
+    return () => {
+      opening.pause();
+    };
+  }, [open]);
+
+  // One marker travels between the links instead of appearing under each.
+  const navRef = useRef<HTMLElement>(null);
+  const markerRef = useRef<HTMLSpanElement>(null);
+  const current = NAV_LINKS.find((l) => pathname.startsWith(l.href) || (pathname === "/" && section === l.href))?.href;
+  useEffect(() => {
+    const marker = markerRef.current;
+    const nav = navRef.current;
+    if (!marker || !nav) return;
+    const place = (moving: boolean) => {
+      const link = nav.querySelector<HTMLElement>(`[data-link="${current}"]`);
+      const shown = Number(marker.style.opacity || 0) > 0.05;
+      const to: Record<string, number> = link ? { x: link.offsetLeft, scaleX: link.offsetWidth / 100, opacity: 1 } : { opacity: 0 };
+      if (!moving || prefersStill()) utils.set(marker, to);
+      else {
+        if (link && !shown) utils.set(marker, { x: link.offsetLeft, scaleX: 0.0001 });
+        animate(marker, { ...to, duration: 520, ease: "inOut(3)" });
+      }
+    };
+    place(true);
+    const settle = () => place(false);
+    window.addEventListener("resize", settle);
+    return () => window.removeEventListener("resize", settle);
+  }, [current]);
+
+  const light = night || open;
 
   return (
     <>
       <header
-        className={`fixed top-0 right-0 left-0 z-50 transition-all duration-500 ${
-          scrolled
-            ? "border-b border-[#E7E6E0] bg-[#F5F3ED]/95 py-4 backdrop-blur-sm"
-            : isDarkHeader
-            ? "border-b border-white/10 bg-transparent py-6"
-            : "border-b border-[#E7E6E0] bg-[#F5F3ED]/95 py-5"
+        className={`fixed inset-x-0 top-0 z-50 transition-colors duration-500 ${
+          light ? "on-dark text-ivory" : "text-ink"
         }`}
       >
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 lg:px-12">
-          <Link
-            href="/"
-            aria-label="KALAR PHARMA PRIVATE LIMITED Home"
-            className="relative z-10 shrink-0"
-          >
-            <KalarLogo variant={useLightText ? "light" : "dark"} />
+        {/* A plain bar once the page moves: words pass under it, never fade */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 md:backdrop-blur-lg transition-[opacity,background-color] duration-500 ${
+            light ? "bg-night/95 md:bg-night/80" : "bg-ivory/95 md:bg-ivory/80"
+          } ${scrolled && !open ? "opacity-100" : "opacity-0"}`}
+        />
+        <div className="wrap relative flex h-20 items-center justify-between">
+          <Link href="/" aria-label={`${COMPANY.name}, home`} className="shrink-0 py-2">
+            <KalarLogo variant={light ? "light" : "dark"} />
           </Link>
 
-          {/* Desktop Refined Menu */}
-          <nav
-            aria-label="Primary Navigation"
-            className="hidden items-center gap-8 md:flex"
-          >
+          <nav ref={navRef} aria-label="Primary" className="relative hidden items-center gap-9 lg:flex">
             {NAV_LINKS.map((link) => {
-              const isActive = pathname.startsWith(link.href);
-
+              const isPage = pathname.startsWith(link.href);
+              const isActive = isPage || (pathname === "/" && section === link.href);
               return (
                 <Link
                   key={link.href}
+                  data-link={link.href}
                   href={link.href}
-                  className={`editorial-link text-xs font-medium tracking-[0.14em] uppercase transition-colors duration-300 ${
-                    useLightText
-                      ? isActive
-                        ? "text-[#F5F3ED]"
-                        : "text-[#F5F3ED]/75 hover:text-[#F5F3ED]"
-                      : isActive
-                      ? "text-[#181A1C]"
-                      : "text-[#181A1C]/60 hover:text-[#181A1C]"
+                  aria-current={isPage ? "page" : undefined}
+                  className={`relative inline-flex min-h-11 items-center transition-opacity duration-300 ${
+                    isActive ? "" : "opacity-80 hover:opacity-100"
                   }`}
                 >
                   {link.label}
                 </Link>
               );
             })}
+            <span ref={markerRef} aria-hidden="true" className="absolute bottom-1.5 left-0 h-0.5 w-[100px] origin-left bg-current opacity-0" />
           </nav>
 
-          {/* Mobile Menu Trigger */}
           <button
+            ref={toggleRef}
             type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileOpen}
-            className={`inline-flex h-9 w-9 items-center justify-center md:hidden ${
-              useLightText ? "text-[#F5F3ED]" : "text-[#181A1C]"
-            }`}
+            onClick={() => setOpenedOn(open ? null : pathname)}
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            className="-mr-3 inline-flex h-11 items-center px-3 font-medium lg:hidden"
           >
-            {mobileOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
+            {open ? "Close" : "Menu"}
           </button>
         </div>
       </header>
 
-      {/* Mobile Minimalist Fullscreen Drawer */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-40 flex flex-col justify-between bg-[#F5F3ED] px-6 pt-28 pb-12 text-[#181A1C] md:hidden"
+      <div
+        ref={menuRef}
+        id="mobile-menu"
+        inert={!open}
+        style={{ clipPath: "inset(0% 0% 100% 0%)", visibility: "hidden" }}
+            className="ground-night on-dark fixed inset-0 z-[45] flex flex-col justify-between gap-8 overflow-y-auto overscroll-contain px-(--gutter) pt-28 pb-8 text-ivory lg:hidden"
           >
-            <nav
-              aria-label="Mobile Navigation"
-              className="flex flex-col divide-y divide-[#E7E6E0] border-y border-[#E7E6E0]"
-            >
-              <Link
-                href="/"
-                onClick={() => setMobileOpen(false)}
-                className="py-5 font-editorial text-3xl text-[#181A1C]"
-              >
-                Home
-              </Link>
-              {NAV_LINKS.map((link) => (
+            <nav aria-label="Menu" className="flex flex-col">
+              {[{ label: "Home", href: "/" }, ...NAV_LINKS].map((link) => (
                 <Link
                   key={link.href}
+                  data-menu-item
                   href={link.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="py-5 font-editorial text-3xl text-[#181A1C]"
+                  onClick={() => setOpenedOn(null)}
+                  aria-current={pathname === link.href ? "page" : undefined}
+                  className="t-serif py-1.5 text-[2.5rem] leading-[1.1] aria-[current=page]:text-sky"
                 >
                   {link.label}
                 </Link>
               ))}
             </nav>
-
-            <div className="space-y-4 border-t border-[#E7E6E0] pt-6">
-              <div className="flex flex-wrap gap-3">
-                <a
-                  href="tel:+917904664645"
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center border border-[#181A1C] px-4 text-xs font-semibold tracking-[0.16em] text-[#181A1C] uppercase"
-                >
-                  Call Us
+            <div>
+              <div className="grid grid-cols-2 gap-3">
+                <a href={COMPANY.contact.phoneHref} className="btn btn-ivory">
+                  Call us
                 </a>
                 <a
-                  href="https://wa.me/917904664645"
+                  href={COMPANY.contact.whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center bg-[#192B45] px-4 text-xs font-semibold tracking-[0.16em] text-[#F5F3ED] uppercase"
+                  className="btn btn-outline"
                 >
                   WhatsApp
                 </a>
               </div>
-              <div className="space-y-1 text-xs text-[#181A1C]/60">
-                <p className="font-medium tracking-wider uppercase text-[#181A1C]">
-                  KALAR PHARMA PRIVATE LIMITED
-                </p>
-                <p>Salem, Tamil Nadu – 636007</p>
-              </div>
+              <p className="mt-6 text-ivory/75">Salem, Tamil Nadu – 636007</p>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </div>
     </>
   );
 }

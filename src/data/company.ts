@@ -86,8 +86,8 @@ export const BUSINESS_SEGMENTS = [
       "Strategic pharmaceutical marketing and product portfolio development.",
     detail:
       "Structured brand positioning and ethical engagement with healthcare professionals, focused on essential therapeutic categories.",
-    image: "/images/cap-marketing.jpg",
-    imageAlt: "Minimalist pharmaceutical packaging and precision ampoules in natural daylight",
+    image: "/images/cap-marketing-neutral.jpg",
+    imageAlt: "Blister packs of tablets and capsules arranged on a table",
   },
   {
     number: "02",
@@ -97,7 +97,7 @@ export const BUSINESS_SEGMENTS = [
     detail:
       "Streamlined inventory coordination and carrying-and-forwarding alignment to support uninterrupted regional availability.",
     image: "/images/cap-fulfilment.jpg",
-    imageAlt: "Architectural pharmaceutical fulfilment and temperature-controlled storage corridor",
+    imageAlt: "Laboratory professional working at a microscope beside stocked shelves",
   },
   {
     number: "03",
@@ -107,7 +107,7 @@ export const BUSINESS_SEGMENTS = [
     detail:
       "Focused regional distribution across Tamil Nadu, built for responsive turnaround and dependable channel support.",
     image: "/images/cap-distribution.jpg",
-    imageAlt: "Contemporary clinical pharmacy counter in warm natural light",
+    imageAlt: "Bright, minimal interior with a tall skylight",
   },
   {
     number: "04",
@@ -117,7 +117,7 @@ export const BUSINESS_SEGMENTS = [
     detail:
       "Collaborative third-party formulation pathways designed to broaden access to dependable, quality-focused medicines.",
     image: "/images/cap-formulations.jpg",
-    imageAlt: "Precision stainless steel pharmaceutical formulation equipment and glassware",
+    imageAlt: "Pipette filling a rack of laboratory sample tubes",
   },
 ] as const;
 
@@ -129,7 +129,7 @@ export const THERAPEUTIC_CATEGORIES = [
     subtitle: "Essential Infection Management",
     description:
       "Core pharmaceutical solutions addressing bacterial and infectious care requirements across hospital and clinical settings.",
-    image: "/images/thera-anti-infectives.jpg",
+    image: "/images/thera-anti-infectives-neutral.jpg",
   },
   {
     id: "anticoagulants",
@@ -234,6 +234,7 @@ export const TARGET_CUSTOMERS = [
 export const NAV_LINKS = [
   { label: "About", href: "/about" },
   { label: "Business", href: "/our-business" },
+  { label: "Therapeutics", href: "/therapeutics" },
   { label: "Brands", href: "/products" },
   { label: "Distribution", href: "/distribution" },
   { label: "Contact", href: "/contact" },

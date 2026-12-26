@@ -3,163 +3,181 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowRight } from "lucide-react";
+import { animate, createTimeline, onScroll, splitText, stagger } from "animejs";
 import { BUSINESS_SEGMENTS } from "@/data/company";
-import { Reveal } from "@/components/ui/TextReveal";
+import { useMotion, wipe } from "@/lib/motion";
+import { Lines, Photo } from "@/components/ui/TextReveal";
+import { SupplyRoutes } from "@/components/graphics/SupplyRoutes";
+import { Ambient } from "@/components/ambient/Ambient";
+import { MoleculeWindow } from "@/components/layout/Night";
 
-gsap.registerPlugin(ScrollTrigger);
+const SCENES = ["marketing", "fulfilment", "wholesale", "formulations"] as const;
+const REACH = ["Hospitals", "Clinics", "Pharmacies", "Stockists"];
 
-export function ExpertiseSection() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
+/** Who the wholesale channel reaches, set large. */
+function Reach({ on }: { on?: boolean }) {
+  const ref = useRef<HTMLUListElement>(null);
+  useMotion(ref, ({ root, $ }) => {
+    if (on === false) return;
+    const tl = createTimeline({
+      autoplay: on === undefined ? onScroll({ target: root, enter: "82% start", sync: "play none" }) : true,
+    });
+    tl.add($("[data-rule]"), { scaleX: { from: 0, to: 1 }, duration: 900, delay: stagger(110), ease: "inOut(3)" }, 150);
+    tl.add($("[data-name]"), { y: { from: "115%", to: "0%" }, duration: 1050, delay: stagger(110), ease: "out(4)" }, 250);
+    tl.init();
+  }, [on]);
+  return (
+    <ul ref={ref}>
+      {REACH.map((name) => (
+        <li key={name} className="t-display t-serif flex items-center gap-[0.35em] text-midnight lg:py-[0.06em]">
+          <span data-rule className="h-px w-[0.9em] shrink-0 origin-left bg-cobalt" aria-hidden="true" />
+          <span className="line-mask">
+            <span data-name className="block">{name}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-  useEffect(() => {
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (prefersReduced || !sectionRef.current) return;
+function Picture({ index, sizes }: { index: number; sizes: string }) {
+  const { image, imageAlt } = BUSINESS_SEGMENTS[index];
+  return <Image src={image} alt={imageAlt} fill sizes={sizes} className="object-cover" />;
+}
 
-    const mm = gsap.matchMedia();
-    mm.add("(min-width: 1024px)", () => {
-      const steps = gsap.utils.toArray<HTMLElement>(".capability-step");
-      steps.forEach((step, idx) => {
-        ScrollTrigger.create({
-          trigger: step,
-          start: "top center",
-          end: "bottom center",
-          onEnter: () => setActiveIndex(idx),
-          onEnterBack: () => setActiveIndex(idx),
-        });
+/**
+ * Four capabilities as one connected sequence. On wide screens a single stage
+ * stays beside the copy and hands over from picture to diagram to names to
+ * picture as each chapter is read. The page keeps scrolling normally.
+ */
+export function ExpertiseSection({ heading = true }: { heading?: boolean }) {
+  const ref = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const last = useRef(0);
+
+  useMotion(ref, ({ $, wide }) => {
+    $("[data-chapter]").forEach((chapter, i) => {
+      const [number] = chapter.querySelectorAll("[data-number]");
+      const summary = chapter.querySelector<HTMLElement>("[data-summary]")!;
+      const { words } = splitText(summary, { words: true });
+      const tl = createTimeline({
+        autoplay: onScroll({ target: chapter.querySelector("[data-copy]")!, enter: "78% start", sync: "play none" }),
+      });
+      tl.add(number, { y: { from: "110%", to: "0%" }, duration: 900, ease: "out(4)" }, 0);
+      tl.add(chapter.querySelector("[data-rule]")!, { scaleX: { from: 0, to: 1 }, duration: 1100, ease: "inOut(3)" }, 80);
+      tl.add(chapter.querySelectorAll("[data-line]"), { y: { from: "118%", to: "0%" }, duration: 1050, ease: "out(4)" }, 160);
+      tl.add(words, { opacity: { from: 0, to: 1 }, y: { from: "0.6em", to: "0em" }, duration: 650, delay: stagger(26), ease: "out(3)" }, 380);
+      tl.add(chapter.querySelector("[data-detail]")!, { opacity: { from: 0, to: 1 }, duration: 900, ease: "out(2)" }, 760);
+      tl.init();
+
+      if (!wide) return;
+      // The chapter that crosses the middle of the screen owns the stage.
+      onScroll({
+        target: chapter,
+        enter: "center start",
+        leave: "center end",
+        onEnter: () => setActive(i),
+      });
+      animate($(`[data-progress="${i}"]`), {
+        scaleX: { from: 0, to: 1 },
+        ease: "linear",
+        autoplay: onScroll({ target: chapter, enter: "center start", leave: "center end", sync: true }),
       });
     });
+  });
 
-    return () => mm.revert();
-  }, []);
+  useEffect(() => {
+    if (!stage.current) return;
+    const layers = [...stage.current.querySelectorAll<HTMLElement>("[data-layer]")];
+    wipe(layers, last.current, active);
+    last.current = active;
+  }, [active]);
 
   return (
-    <section
-      ref={sectionRef}
-      className="border-t border-[#E7E6E0] bg-[#FFFFFF] py-16 text-[#181A1C] sm:py-24 lg:py-36"
-    >
-      <div className="relative z-20 mx-auto max-w-[1400px] px-6 lg:px-12">
-        {/* Section Header */}
-        <div className="mb-16 flex flex-col justify-between gap-6 border-b border-[#E7E6E0] pb-12 lg:mb-24 lg:flex-row lg:items-end">
-          <div>
-            <p className="mb-4 text-[11px] font-medium tracking-[0.22em] text-[#181A1C]/55 uppercase">
-              02 — Business Capabilities
-            </p>
-            <h2 className="font-primary max-w-3xl text-4xl leading-[1.06] font-light tracking-[-0.025em] sm:text-5xl lg:text-6xl">
-              Connecting the{" "}
-              <span className="font-editorial italic font-normal text-[#192B45]">
-                pharmaceutical
-              </span>{" "}
-              ecosystem.
-            </h2>
-          </div>
-
-          <Link
-            href="/our-business"
-            className="editorial-link text-xs font-semibold tracking-[0.18em] text-[#181A1C] uppercase"
-          >
-            <span>Explore Capabilities</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+    <section ref={ref} data-nav="/our-business" className="ground-cool relative pt-16 pb-16 lg:pt-[20vh] lg:pb-[6vh]">
+      <Ambient scene="workshop" top="cross" bottom="soft" />
+      {heading && (
+        <div data-dna-scene="business" className="wrap above pb-16 lg:pb-[10vh]">
+          <Lines
+            className="t-display max-w-[8em] text-midnight"
+            lines={["Connecting the", "pharmaceutical", "ecosystem."]}
+          />
+          <Link href="/our-business" className="link mt-6 text-midnight">
+            Explore capabilities
           </Link>
         </div>
+      )}
 
-        {/* Desktop: Interaction C — Pinned Storytelling */}
-        <div className="hidden lg:grid lg:grid-cols-12 lg:gap-16">
-          {/* Left Scrollable Capability Blocks */}
-          <div className="lg:col-span-6 divide-y divide-[#E7E6E0]">
-            {BUSINESS_SEGMENTS.map((seg, idx) => {
-              const isActive = activeIndex === idx;
-              return (
-                <div
-                  key={seg.number}
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  className={`capability-step py-16 transition-opacity duration-500 ${
-                    isActive ? "opacity-100" : "opacity-40"
-                  }`}
-                >
-                  <span className="font-editorial text-5xl italic text-[#3158A5]">
-                    {seg.number}
+      <div className="frame relative lg:grid lg:grid-cols-12">
+        <div className="hidden lg:col-span-6 lg:block lg:pl-(--gutter)">
+          <div className="sticky top-0 z-20 flex h-svh flex-col justify-center pt-20">
+            <div ref={stage} className="relative h-[min(68svh,42vw)] w-full">
+              <div data-layer className="photo absolute inset-0 rounded-[20px]">
+                <div data-inner className="absolute inset-0"><Picture index={0} sizes="50vw" /></div>
+              </div>
+              <div data-layer className="closed absolute inset-0 flex items-center">
+                <SupplyRoutes upright on={active === 1} className="h-full w-[86%]" />
+              </div>
+              <div data-layer className="closed absolute inset-0 flex items-center">
+                <Reach on={active === 2} />
+              </div>
+              <div data-layer className="closed photo absolute inset-0 rounded-[20px]">
+                <div data-inner className="absolute inset-0"><Picture index={3} sizes="50vw" /></div>
+              </div>
+            </div>
+            {/* Where you are in the sequence */}
+            <div className="mt-6 grid grid-cols-4 gap-3 text-midnight" aria-hidden="true">
+              {BUSINESS_SEGMENTS.map((segment, i) => (
+                <div key={segment.number}>
+                  <span className="block h-0.5 overflow-hidden bg-midnight/15">
+                    <span data-progress={i} className="block h-full origin-left bg-cobalt" style={{ transform: "scaleX(0)" }} />
                   </span>
-                  <h3 className="mt-4 font-primary text-3xl font-normal tracking-tight text-[#181A1C]">
-                    {seg.title}
-                  </h3>
-                  <p className="mt-4 max-w-md text-base leading-relaxed text-[#181A1C]/75">
-                    {seg.summary}
-                  </p>
-                  <p className="mt-3 max-w-md text-sm leading-relaxed text-[#181A1C]/55">
-                    {seg.detail}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Right Sticky Editorial Photograph Frame */}
-          <div className="lg:col-span-6">
-            <div className="sticky top-28 aspect-[4/5] w-full overflow-hidden bg-[#F5F3ED]">
-              {BUSINESS_SEGMENTS.map((seg, idx) => (
-                <div
-                  key={seg.number}
-                  className={`absolute inset-0 transition-all duration-700 ease-out ${
-                    activeIndex === idx
-                      ? "opacity-100 scale-100"
-                      : "opacity-0 scale-105 pointer-events-none"
-                  }`}
-                >
-                  <Image
-                    src={seg.image}
-                    alt={seg.imageAlt}
-                    fill
-                    sizes="48vw"
-                    className="object-cover"
-                  />
-                  <div className="absolute right-6 bottom-6 left-6 flex items-center justify-between border-t border-white/25 pt-4 text-xs tracking-[0.18em] text-white uppercase">
-                    <span>{seg.number}</span>
-                    <span>{seg.title}</span>
-                  </div>
+                  <span className={`mt-2 block text-sm transition-opacity duration-300 ${i === active ? "" : "opacity-55"}`}>
+                    {segment.number}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Mobile & Tablet: Clean Alternating Editorial Blocks with Reveal Animations */}
-        <div className="space-y-16 lg:hidden">
-          {BUSINESS_SEGMENTS.map((seg, idx) => (
-            <Reveal key={seg.number} delay={idx * 0.05}>
-              <div className="border-b border-[#E7E6E0] pb-12 last:border-b-0">
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F5F3ED]">
-                  <Image
-                    src={seg.image}
-                    alt={seg.imageAlt}
-                    fill
-                    sizes="100vw"
-                    className="object-cover"
-                  />
-                </div>
-                <div className="mt-6 space-y-3">
-                  <span className="font-editorial text-3xl italic text-[#3158A5]">
-                    {seg.number}
+        <ol className="above space-y-24 px-(--gutter) lg:col-span-4 lg:col-start-9 lg:space-y-0 lg:pl-0">
+          {BUSINESS_SEGMENTS.map((segment, i) => (
+            <li
+              key={segment.number}
+              data-chapter
+              data-dna-scene={SCENES[i]}
+              className="lg:flex lg:min-h-[105svh] lg:flex-col lg:justify-center"
+            >
+              {i === 2 && <MoleculeWindow pose="window-b" />}
+              <div data-copy data-clear>
+                <div className="flex items-center gap-4 text-cobalt" aria-hidden="true">
+                  <span className="line-mask">
+                    <span data-number className="t-serif block text-3xl">{segment.number}</span>
                   </span>
-                  <h3 className="font-primary text-2xl font-normal text-[#181A1C]">
-                    {seg.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-[#181A1C]/75">
-                    {seg.summary}
-                  </p>
-                  <p className="text-sm leading-relaxed text-[#181A1C]/55">
-                    {seg.detail}
-                  </p>
+                  <span data-rule className="h-px flex-1 origin-left bg-cobalt/40" />
                 </div>
+                <h3 className="t-title mt-3 text-midnight">
+                  <span className="line-mask">
+                    <span data-line className="block">{segment.title}</span>
+                  </span>
+                </h3>
+                <p data-summary className="t-lead mt-5">{segment.summary}</p>
+                <p data-detail className="t-body mt-4 text-ink/75">{segment.detail}</p>
               </div>
-            </Reveal>
+              <div className="mt-8 lg:hidden">
+                {i === 1 && <SupplyRoutes className="mx-auto max-w-[24rem] sm:max-w-none" />}
+                {i === 2 && <Reach />}
+                {(i === 0 || i === 3) && (
+                  <Photo className="aspect-[5/4]" opens={i ? "left" : "right"}>
+                    <Picture index={i} sizes="(max-width: 1023px) 92vw, 1px" />
+                  </Photo>
+                )}
+              </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );

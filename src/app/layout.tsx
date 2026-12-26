@@ -1,28 +1,21 @@
-import type { Metadata } from "next";
-import { Instrument_Serif, Inter, Manrope } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Host_Grotesk, Newsreader } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { CustomCursor } from "@/components/ui/CustomCursor";
 import { SmoothScrollProvider } from "@/components/ui/SmoothScrollProvider";
 import { BackToTopButton } from "@/components/ui/BackToTopButton";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+const host = Host_Grotesk({
+  variable: "--font-host",
   subsets: ["latin"],
   display: "swap",
 });
 
-const instrumentSerif = Instrument_Serif({
-  variable: "--font-instrument",
-  weight: "400",
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
   style: ["normal", "italic"],
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const inter = Inter({
-  variable: "--font-inter",
+  axes: ["opsz"],
   subsets: ["latin"],
   display: "swap",
 });
@@ -36,6 +29,8 @@ export const metadata: Metadata = {
     "KALAR PHARMA PRIVATE LIMITED connects quality-focused pharmaceutical solutions with the healthcare professionals and communities that depend on them.",
 };
 
+export const viewport: Viewport = { themeColor: "#0B1730" };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -44,13 +39,20 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${manrope.variable} ${instrumentSerif.variable} ${inter.variable} h-full`}
+      className={`${host.variable} ${newsreader.variable} h-full`}
     >
-      <body className="flex min-h-full flex-col bg-[#F5F3ED] text-[#181A1C] antialiased selection:bg-[#192B45] selection:text-[#F5F3ED]">
+      <body className="flex min-h-full flex-col bg-ivory text-ink antialiased selection:bg-cobalt selection:text-ivory">
+        <noscript>
+          <style>{`[data-reveal]{opacity:1!important;transform:none!important;clip-path:none!important}`}</style>
+        </noscript>
+        <a href="#main" className="skip-link">
+          Skip to main content
+        </a>
         <SmoothScrollProvider>
-          <CustomCursor />
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <main id="main" tabIndex={-1} className="flex-1 outline-none">
+            {children}
+          </main>
           <Footer />
           <BackToTopButton />
         </SmoothScrollProvider>

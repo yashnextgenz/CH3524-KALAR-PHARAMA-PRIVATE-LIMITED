@@ -1,0 +1,84 @@
+/* Living light, see components/ambient. */
+
+.ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* One daylight hands over to the next across the same stretch of page */
+.ambient[data-top="cross"] {
+  top: -32svh;
+}
+
+.ambient-stage {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100lvh;
+  max-height: 100%;
+  opacity: 0;
+  transition: opacity 1.8s ease;
+}
+
+.ambient[data-lit] .ambient-stage {
+  opacity: 1;
+}
+
+/*
+ * Film grain. Painted into the grounds themselves rather than laid over the
+ * page, so it adds no layer. It also breaks up any steps in the gradients.
+ */
+:root {
+  --grain: url("/images/grain.png") 0 0 / 160px;
+}
+
+body,
+.ground-night,
+footer[data-night] {
+  background-image: url("/images/grain.png");
+  background-size: 160px;
+}
+
+/* ---------- Inner pages: where one ground becomes the next ---------- */
+
+/* Eased at both ends, so neither shows where it starts, and by way of slate
+   blue: ivory and navy alone would meet in a dull grey */
+.ground-blend {
+  height: 32svh;
+  /* Over the neighbours by a hair: no line at fractional heights */
+  margin-block: -1px;
+  background:
+    var(--grain),
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--to) 0%, var(--from)) 0%,
+      color-mix(in oklab, #6485B8 5%, color-mix(in oklab, var(--to) 3%, var(--from))) 10%,
+      color-mix(in oklab, #6485B8 19%, color-mix(in oklab, var(--to) 13%, var(--from))) 22%,
+      color-mix(in oklab, #6485B8 34%, color-mix(in oklab, var(--to) 28%, var(--from))) 34%,
+      color-mix(in oklab, #6485B8 42%, color-mix(in oklab, var(--to) 45%, var(--from))) 46%,
+      color-mix(in oklab, #6485B8 40%, color-mix(in oklab, var(--to) 60%, var(--from))) 56%,
+      color-mix(in oklab, #6485B8 32%, color-mix(in oklab, var(--to) 75%, var(--from))) 67%,
+      color-mix(in oklab, #6485B8 18%, color-mix(in oklab, var(--to) 88%, var(--from))) 78%,
+      color-mix(in oklab, #6485B8 5%, color-mix(in oklab, var(--to) 97%, var(--from))) 89%,
+      color-mix(in oklab, var(--to) 100%, var(--from)) 100%
+    );
+}
+
+@media (min-width: 1024px) {
+  .ground-blend {
+    height: 44svh;
+  }
+}
+
+/* Neighbouring tones need no room of their own */
+.ground-mist {
+  background: linear-gradient(180deg, rgb(227 231 236 / 0), #E3E7EC 32svh);
+}
+
+.ground-deep {
+  background:
+    var(--grain),
+    linear-gradient(180deg, #10264A calc(100% - 32svh), #0B1730);
+}

@@ -1,179 +1,152 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowDown } from "lucide-react";
-import { smoothScrollTo } from "@/components/ui/SmoothScrollProvider";
+import { createTimeline, animate, onScroll, splitText, stagger } from "animejs";
+import { useMotion } from "@/lib/motion";
 
-gsap.registerPlugin(ScrollTrigger);
+const delay = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 export function HeroSection() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
-  const imageWrapRef = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (prefersReduced || !sectionRef.current) return;
+  // The headline and the photograph start in CSS (globals.css), at first paint,
+  // so the page can be read before any script has run. The timeline takes over
+  // from there: copy, actions, then the cue to scroll.
+  useMotion(ref, ({ $ }) => {
+    // A running CSS animation would win over the timeline.
+    $(".enter-late").forEach((el) => (el.style.animation = "none"));
+    const [copy] = $("[data-hero-copy]");
+    const { words } = splitText(copy, { words: true });
+    const intro = createTimeline({ id: "Hero intro" });
+    intro.set(copy, { id: "Copy ready", opacity: 1 }, 0);
+    intro.add(words, {
+      id: "Copy reads in",
+      opacity: { from: 0, to: 1 },
+      y: { from: "0.7em", to: "0em" },
+      duration: 750,
+      delay: stagger(22),
+      ease: "out(3)",
+    }, 450);
+    intro.add($("[data-hero-action]"), {
+      id: "Actions arrive",
+      opacity: { from: 0, to: 1 },
+      y: { from: 18, to: 0 },
+      duration: 800,
+      delay: stagger(90),
+      ease: "out(4)",
+    }, 950);
+    intro.add($("[data-hero-cue]"), {
+      id: "Cue to scroll",
+      opacity: { from: 0, to: 1 },
+      duration: 900,
+      ease: "out(2)",
+    }, 1400);
+    intro.add($("[data-hero-thread]"), {
+      id: "Thread draws",
+      scaleY: { from: 0, to: 1 },
+      duration: 1300,
+      ease: "inOut(3)",
+    }, 1400);
+    intro.init();
 
-    const ctx = gsap.context(() => {
-      // Initial entrance: line-mask & clip-path reveal
-      gsap.from(".hero-line-inner", {
-        yPercent: 110,
-        duration: 1.05,
-        stagger: 0.12,
-        ease: "power4.out",
-      });
-
-      gsap.from(".hero-fade", {
-        opacity: 0,
-        y: 18,
-        duration: 0.9,
-        delay: 0.35,
-        stagger: 0.1,
-        ease: "power3.out",
-      });
-
-      if (imageWrapRef.current) {
-        gsap.fromTo(
-          imageWrapRef.current,
-          { clipPath: "inset(8% 8% 8% 8%)" },
-          {
-            clipPath: "inset(0% 0% 0% 0%)",
-            duration: 1.35,
-            ease: "power3.inOut",
-          }
-        );
-
-        // Interaction A: Scroll-linked image scale & subtle parallax
-        gsap.to(imageWrapRef.current, {
-          scale: 1.08,
-          ease: "none",
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: "top top",
-            end: "bottom top",
-            scrub: true,
-          },
-        });
-      }
-
-      // Interaction A: Hero typography gradually moves out of focus on scroll
-      if (textRef.current) {
-        gsap.to(textRef.current, {
-          y: -48,
-          opacity: 0.12,
-          filter: "blur(6px)",
-          ease: "none",
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: "top top",
-            end: "bottom top",
-            scrub: true,
-          },
-        });
-      }
-    }, sectionRef);
-
-    return () => ctx.revert();
-  }, []);
+    animate($("[data-hero-photo]"), {
+      id: "Hero photo gives way",
+      opacity: { from: 1, to: 0 },
+      scale: { from: 1, to: 1.1 },
+      ease: "linear",
+      autoplay: onScroll({ target: $("[data-hero-first]")[0], enter: "start start", leave: "start end", sync: true }),
+    });
+  });
 
   return (
-    <section
-      ref={sectionRef}
-      className="relative flex min-h-[90svh] w-full items-end overflow-hidden bg-[#181A1C] pt-28 pb-12 text-[#F5F3ED] lg:min-h-screen lg:pb-20"
-    >
-      {/* Full-screen Editorial Photography with Clip-Path Reveal */}
+    <section ref={ref} data-dna-scene="hero" className="hero-track">
+      {/* The molecule recedes behind the menu; this scrolls off with the page */}
+      <div data-clear className="pointer-events-none absolute top-5 right-0 h-8 w-1/3 max-lg:w-24" aria-hidden="true" />
+      {/* Second stage: the complete structure, once the copy has left */}
       <div
-        ref={imageWrapRef}
-        className="pointer-events-none absolute inset-0 z-0"
+        data-dna-scene="establish"
+        data-dna-window
+        className="absolute inset-x-0 top-[100svh] bottom-0"
+        aria-hidden="true"
+      />
+      <div className="absolute inset-0" aria-hidden="true">
+        <div className="sticky top-0 h-svh overflow-hidden">
+          <div
+            data-hero-photo
+            className="photo !bg-transparent pointer-events-none absolute inset-0 [mask-image:linear-gradient(180deg,#000_40%,transparent_96%)]"
+          >
+            <Image
+              src="/images/hero-lab.jpg"
+              alt=""
+              fill
+              preload
+              sizes="100vw"
+              className="enter-photo object-cover object-[70%_center] opacity-60"
+            />
+            {/* Shade only where the words are; leave the glassware visible */}
+            <div className="absolute inset-0 z-[2] bg-[linear-gradient(90deg,rgba(11,23,48,0.82)_0%,rgba(11,23,48,0.5)_45%,rgba(11,23,48,0)_75%)]" />
+          </div>
+        </div>
+      </div>
+
+      {/* Shown only when WebGL is unavailable */}
+      <div
+        className="pointer-events-none absolute top-0 right-0 z-10 hidden h-svh w-full [mask-image:linear-gradient(180deg,rgb(0_0_0/0.1)_5%,#000_18%)] group-data-[dna-fallback]/dna:block lg:w-[52%]"
+        aria-hidden="true"
       >
         <Image
-          src="/images/hero-lab.jpg"
-          alt="Contemporary pharmaceutical laboratory glassware in natural daylight"
+          src="/images/dna-still.webp"
+          alt=""
           fill
-          priority
-          sizes="100vw"
-          className="object-cover object-center opacity-55"
-        />
-        <div
-          className="absolute inset-0 bg-gradient-to-t from-[#181A1C] via-[#181A1C]/45 to-[#181A1C]/35"
-          aria-hidden="true"
+          sizes="(max-width: 1024px) 100vw, 52vw"
+          className="object-cover"
         />
       </div>
 
-      {/* Mobile Readability Scrim (sits between z-10 DNA and z-20 text on small screens) */}
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-[15] h-[62%] bg-gradient-to-t from-[#181A1C] via-[#181A1C]/85 to-transparent lg:hidden"
-        aria-hidden="true"
-      />
-
-      {/* Editorial Composition */}
-      <div
-        ref={textRef}
-        className="relative z-20 mx-auto w-full max-w-[1400px] px-6 lg:mix-blend-difference lg:px-12"
-      >
-        <div className="grid grid-cols-1 items-end gap-10 lg:grid-cols-12">
-          {/* Oversized Typographic Composition */}
-          <div className="min-w-0 lg:col-span-8">
-            <p className="hero-fade mb-6 text-[11px] font-medium tracking-[0.24em] text-[#F5F3ED]/75 uppercase">
-              KALAR PHARMA PRIVATE LIMITED
-            </p>
-
-            <h1 className="font-primary text-[clamp(1.75rem,6.8vw,6.25rem)] leading-[0.98] font-light tracking-[-0.03em] text-[#F5F3ED]">
-              <span className="block overflow-hidden">
-                <span className="hero-line-inner block">BETTER HEALTHCARE.</span>
+      <div data-hero-first className="wrap above flex min-h-svh items-end pt-28 pb-10 lg:pb-14">
+        <div data-clear className="w-fit">
+          <h1 className="t-mega">
+            <span className="line-mask">
+              <span className="enter-line" style={delay(0)}>
+                Better
               </span>
-              <span className="block overflow-hidden">
-                <span className="hero-line-inner block font-editorial italic font-normal text-[#F5F3ED]/95">
-                  BUILT ON TRUST.
-                </span>
+            </span>
+            <span className="line-mask">
+              <span className="enter-line" style={delay(1)}>
+                healthcare.
               </span>
-            </h1>
+            </span>
+            <span className="line-mask">
+              <span className="enter-line t-serif italic" style={delay(2)}>
+                Built on trust.
+              </span>
+            </span>
+          </h1>
+
+          <p data-hero-copy className="enter-late t-lead mt-8 max-w-[34rem] text-ivory/90 lg:mt-12">
+            KALAR PHARMA connects quality-focused pharmaceutical solutions with
+            the healthcare professionals and communities that depend on them.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link data-hero-action href="/products" className="btn btn-ivory enter-late">
+              Explore brands
+            </Link>
+            <Link data-hero-action href="/contact" className="btn btn-outline enter-late">
+              Contact us
+            </Link>
           </div>
-
-          {/* Right Supporting Copy & Discreet Scroll Cue */}
-          <div className="min-w-0 lg:col-span-4 space-y-8 lg:pb-2">
-            <p className="hero-fade max-w-sm text-sm font-medium leading-relaxed text-[#F5F3ED] sm:text-base">
-              KALAR PHARMA connects quality-focused pharmaceutical solutions
-              with the healthcare professionals and communities that depend on
-              them.
-            </p>
-
-            <div className="hero-fade flex flex-wrap items-center gap-3 pt-1 lg:hidden">
-              <Link
-                href="/products"
-                className="inline-flex min-h-[42px] items-center bg-[#F5F3ED] px-5 text-[11px] font-semibold tracking-[0.16em] text-[#181A1C] uppercase"
-              >
-                Explore Brands
-              </Link>
-              <Link
-                href="/contact"
-                className="inline-flex min-h-[42px] items-center border border-white/30 px-5 text-[11px] font-semibold tracking-[0.16em] text-[#F5F3ED] uppercase"
-              >
-                Contact Us
-              </Link>
-            </div>
-
-            <div className="hero-fade flex items-center justify-between border-t border-white/15 pt-5">
-              <button
-                type="button"
-                onClick={() => smoothScrollTo("#introduction")}
-                className="editorial-link text-[11px] font-medium tracking-[0.2em] text-[#F5F3ED]/80 uppercase hover:text-[#F5F3ED]"
-              >
-                <span>Scroll to explore</span>
-                <ArrowDown className="h-3.5 w-3.5" />
-              </button>
-              <span className="text-[11px] tracking-[0.18em] text-[#F5F3ED]/50 uppercase">
-                Tamil Nadu, India
-              </span>
-            </div>
-          </div>
+        </div>
+        <div
+          data-hero-cue
+          className="enter-late absolute right-(--gutter) bottom-14 hidden items-end gap-4 text-ivory/80 lg:flex"
+          aria-hidden="true"
+        >
+          <span className="pb-1">Scroll to look closer</span>
+          <span className="block h-24 w-px bg-ivory/20">
+            <span data-hero-thread className="block h-full w-full origin-top bg-ivory/80" />
+          </span>
         </div>
       </div>
     </section>

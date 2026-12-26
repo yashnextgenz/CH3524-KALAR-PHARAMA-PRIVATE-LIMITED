@@ -1,5 +1,6 @@
 import React from "react";
-import { LandingDnaWrapper } from "@/components/home/LandingDnaWrapper";
+import { DnaStage } from "@/components/three/DnaStage";
+import { Night } from "@/components/layout/Night";
 import { HeroSection } from "@/components/home/HeroSection";
 import { BrandStorySection } from "@/components/home/BrandStorySection";
 import { ExpertiseSection } from "@/components/home/ExpertiseSection";
@@ -11,15 +12,21 @@ import { ContactCtaSection } from "@/components/home/ContactCtaSection";
 
 export default function HomePage() {
   return (
-    <LandingDnaWrapper>
-      <HeroSection />
+    <DnaStage>
+      <Night ambient="hero" dawn="approach">
+        <HeroSection />
+      </Night>
       <BrandStorySection />
       <ExpertiseSection />
-      <TherapeuticSection />
+      <Night ambient="laboratory" dusk="inspect" dawn="emerge">
+        <TherapeuticSection />
+      </Night>
       <BrandPortfolioSection />
       <DistributionSection />
-      <MissionVisionSection />
-      <ContactCtaSection />
-    </LandingDnaWrapper>
+      <Night ambient="horizon" dusk="reveal">
+        <MissionVisionSection />
+        <ContactCtaSection />
+      </Night>
+    </DnaStage>
   );
 }
