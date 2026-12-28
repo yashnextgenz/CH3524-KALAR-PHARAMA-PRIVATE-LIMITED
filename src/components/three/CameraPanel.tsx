@@ -7,7 +7,7 @@ import type { CameraReport } from "./cameraDebug";
 
 const FIELDS: Record<keyof CameraState, [number, number]> = {
   distance: [3, 32], height: [-1, 1], aim: [-1.5, 1.5], elevation: [-1.2, 1.2],
-  x: [-0.6, 0.6], y: [-0.6, 0.6], tilt: [-1.6, 1.6], day: [0, 1], night: [0, 1],
+  x: [-0.6, 0.6], y: [-0.6, 0.6], tilt: [-1.6, 1.6], lens: [20, 60], day: [0, 1], night: [0, 1],
 };
 const f = (n: number) => n.toFixed(2);
 

@@ -17,31 +17,109 @@ const POINTS = 24;
 /** Everything interpolated. Distance is kept as a logarithm: an even dolly. */
 export type Pose = CameraState & { azimuth: number };
 export const POSE_KEYS = [
-  "distance", "height", "aim", "elevation", "azimuth", "x", "y", "tilt", "day", "night",
+  "distance", "height", "aim", "elevation", "azimuth", "x", "y", "tilt", "lens", "day", "night",
 ] as const satisfies readonly (keyof Pose)[];
 
 interface Key {
   at: number;
   shot: string;
   pose: Pose;
+  /** The smoothed path has to pass through this pose, not just near it. */
+  exact?: boolean;
 }
 
 export type Track = Key[];
 
 const toPose = (s: CameraState, azimuth: number): Pose => ({ ...s, distance: Math.log(s.distance), azimuth });
 
+/** Shots are framed for 16:10. In a narrower window the camera stands back. */
+export const standBack = (width: number, height: number) =>
+  Math.log(Math.max(1, (1.6 * height) / width));
+
+/** The part of the picture a filling shot may use, in pixels from each edge. */
+export interface Frame {
+  width: number;
+  height: number;
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * Distance, lie and place in the frame at which the complete molecule, seen from
+ * the direction of the shot, just fills the free part of the picture. It is
+ * measured as the cylinder it occupies, so the result holds from every side.
+ */
+function fillFrame(shot: Shot, frame: Frame): Partial<CameraState> & { distance: number } {
+  const { width, height } = frame;
+  const half = DNA_SIZE.length / 2;
+  const zoom = 1 / Math.tan(THREE.MathUtils.degToRad(shot.lens / 2));
+  const [sinE, cosE] = [Math.sin(shot.elevation), Math.cos(shot.elevation)];
+  const bounds = (distance: number, tilt: number) => {
+    const [sinT, cosT] = [Math.sin(tilt), Math.cos(tilt)];
+    const b = { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity, near: Infinity };
+    for (const end of [-half, half])
+      for (let a = 0; a < 24; a++) {
+        const x = DNA_SIZE.radius * Math.cos((a * Math.PI) / 12);
+        const z = DNA_SIZE.radius * Math.sin((a * Math.PI) / 12);
+        const y = end - shot.height * half;
+        const depth = distance - y * sinE - z * cosE;
+        const up = y * cosE - z * sinE;
+        // Fractions of the picture's height, from its centre.
+        const u = ((x * cosT - up * sinT) / depth) * zoom * 0.5;
+        const v = ((x * sinT + up * cosT) / depth) * zoom * 0.5;
+        b.near = Math.min(b.near, depth);
+        b.left = Math.min(b.left, u);
+        b.right = Math.max(b.right, u);
+        b.bottom = Math.min(b.bottom, v);
+        b.top = Math.max(b.top, v);
+      }
+    return b;
+  };
+  const wide = (width - frame.left - frame.right) / height;
+  const high = (height - frame.top - frame.bottom) / height;
+  let best = { share: 0, distance: 0, tilt: 0 };
+  // From upright to lying: the best lie uses the width and the height fully.
+  for (let tilt = 0; tilt > -1.5; tilt -= 0.03) {
+    let [near, far] = [1, 100];
+    for (let i = 0; i < 22; i++) {
+      const middle = (near + far) / 2;
+      const b = bounds(middle, tilt);
+      if (b.near < 1 || b.right - b.left > wide || b.top - b.bottom > high) near = middle;
+      else far = middle;
+    }
+    const b = bounds(far, tilt);
+    const share = Math.min((b.right - b.left) / wide, (b.top - b.bottom) / high);
+    if (share > best.share) best = { share, distance: far, tilt };
+  }
+  const b = bounds(best.distance, best.tilt);
+  return {
+    distance: best.distance,
+    tilt: best.tilt,
+    x: ((frame.left - frame.right) / 2 - ((b.left + b.right) / 2) * height) / width,
+    y: (frame.bottom - frame.top) / 2 / height - (b.bottom + b.top) / 2,
+  };
+}
+
 /**
  * Lines the shots up along the page. Each one becomes an arrival and, where its
  * block is tall enough, a departure, with its slow drift in between.
  */
-export function buildTrack(scenes: HTMLElement[], size: "wide" | "compact"): Track {
+export function buildTrack(scenes: HTMLElement[], size: "wide" | "compact", frame: Frame): Track {
   const vh = window.innerHeight;
   const end = Math.max(1, document.documentElement.scrollHeight - vh);
   const stops: { name: string; shot: Shot; at: number }[] = [];
   scenes.forEach((el) => {
     const name = el.dataset.dnaScene ?? "";
-    const shot = DNA_SHOTS[name]?.[size];
+    let shot = DNA_SHOTS[name]?.[size];
     const rect = el.getBoundingClientRect();
+    if (shot?.fill) {
+      const fit = fillFrame(shot, frame);
+      // The view adds this again for every shot.
+      if (size === "wide") fit.distance /= Math.exp(standBack(frame.width, frame.height));
+      shot = { ...shot, ...fit };
+    }
     if (!shot || (stops.length && !rect.height)) return;
     const at = stops.length ? rect.top + window.scrollY - shot.at * vh : 0;
     const last = stops[stops.length - 1];
@@ -63,7 +141,7 @@ export function buildTrack(scenes: HTMLElement[], size: "wide" | "compact"): Tra
       for (const k of Object.keys(drift) as (keyof CameraState)[])
         state[k] = shot[k] + (drift[k] ?? 0) * share;
       const pose = toPose(state, azimuth + orbit * share);
-      track.push({ at: when, shot: name, pose });
+      track.push({ at: when, shot: name, pose, exact: shot.fill });
       return orbit * share;
     };
     push(at, 0);
@@ -82,7 +160,7 @@ export function buildTrack(scenes: HTMLElement[], size: "wide" | "compact"): Tra
  * The averages look as far ahead as behind on the page, never at time, so this
  * adds no delay: it is the path that is smooth, not the following of it.
  */
-function curve(track: Track, key: keyof Pose, count: number, step: number): Float64Array {
+function smooth(track: Track, key: keyof Pose, count: number, step: number): Float64Array {
   let line: Float64Array = new Float64Array(count);
   let k = 0;
   for (let i = 0; i < count; i++) {
@@ -105,6 +183,23 @@ function curve(track: Track, key: keyof Pose, count: number, step: number): Floa
     line = next;
   }
   return line;
+}
+
+/**
+ * The path of one property. Smoothing rounds a shot off towards its neighbours;
+ * where a framing is exact, its control point is moved out by as much as the
+ * curve fell short. The curve is linear in its points, so one step is enough.
+ */
+function curve(track: Track, key: keyof Pose, count: number, step: number): Float64Array {
+  const line = smooth(track, key, count, step);
+  const i = track.findIndex((point) => point.exact);
+  if (i < 0 || key === "day" || key === "night") return line;
+  const at = (track[i].at - track[0].at) / step;
+  const missing = track[i].pose[key] - read(line, at);
+  const unit = track.map((point, n) => ({ ...point, pose: { ...point.pose, [key]: n === i ? 1 : 0 } }));
+  const push = smooth(unit, key, count, step);
+  const share = missing / read(push, at);
+  return line.map((value, n) => value + push[n] * share);
 }
 
 /** Reads a curve between its points. */
@@ -180,6 +275,7 @@ export function placeCamera(
     target.y + distance * sin(elevation),
     target.z + distance * cos(elevation) * cos(azimuth)
   );
+  camera.fov = pose.lens;
   camera.up.set(0, 1, 0);
   camera.lookAt(target);
   camera.rotateZ(-pose.tilt);

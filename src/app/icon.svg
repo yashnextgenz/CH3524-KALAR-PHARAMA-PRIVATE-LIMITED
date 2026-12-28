@@ -1,11 +1,1 @@
-<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="g" x1="0" y1="4" x2="0" y2="60" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#00AAFF"/>
-      <stop offset="1" stop-color="#0A62EA"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="14" fill="#fff"/>
-  <path fill="url(#g)" fill-rule="evenodd" d="M45 5L54.5 10.5V21.5L45 27L35.5 21.5V10.5ZM6 30.5L18 23.5L30 30.5L35 27.6L45 33.4L54.5 27.9L58 30V58H6ZM18 28.5L9.5 33.4V43.6L18 48.5L26.5 43.6V33.4Z"/>
-  <path stroke="url(#g)" stroke-width="2.6" d="M13 34.9V42.1M18.2 32.2L24 35.6M18.2 44.8L24 41.4"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/><g transform="translate(32 32) scale(0.5) translate(-53.3 -50)"><path fill="#1B1464" d="M8 6H30V94H8Z"/><path fill="#7a22c9" d="M35.00 50.00L66.11 81.11A19.0 19.0 0 0 0 92.98 54.24L61.87 23.13Z"/><path fill="#2347d9" d="M35.00 50.00L66.11 18.89A19.0 19.0 0 0 1 92.98 45.76L61.87 76.87Z"/></g></svg>

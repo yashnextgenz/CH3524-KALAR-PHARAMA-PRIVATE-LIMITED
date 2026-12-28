@@ -100,7 +100,7 @@ The storyboard is `src/components/three/dnaChoreography.ts`; the path is built a
 
 | Part | Shots on the home page | What it shows |
 | --- | --- | --- |
-| 1. Discovery | `hero`, `macro`, `establish`, `approach` | A close-up of strand and bonds, then one long pull back, through a three-quarter view, to the complete structure over the sunrise. Only here: no other section repeats it |
+| 1. Discovery | `hero`, `macro`, `establish`, `approach` | A close-up of strand and bonds, then one long pull back, through a three-quarter view, to the complete structure, corner to corner over the sunrise. Only here: no other section repeats it |
 | 2. Tracking | `introduction` to `formulations` | Slowly down the ladder, upright, beside the copy |
 | 3. Inspection | `inspect`, `therapeutic` | A second, quieter close-up: base plates, nodes, rods and arms |
 | 4. Orbit | `segments`, `emerge`, `brands` | A slow part of a turn while the four segments play |
@@ -108,7 +108,7 @@ The storyboard is `src/components/three/dnaChoreography.ts`; the path is built a
 
 Rules:
 
-1. **The camera moves, not the molecule.** Closer means a real dolly; the lens stays at 30°.
+1. **The camera moves, not the molecule.** Closer means a real dolly; the lens stays at 30°, except in the shot that fills the screen with the complete molecule (`approach`: 46°, 38° on small screens). That framing is worked out from the molecule's size, the window and the menu (`fillFrame` in `cameraRig.ts`), never typed in.
 2. **It always looks at its subject.** Making room for copy is a lens shift, so the subject never distorts.
 3. **It keeps gliding, and it is never late.** Shots are control points of one long curve, not stops: the speed between them is even and every change of it is spread over 1.5 screens (`GLIDE`). The curve smooths the path over the page, not over time. Lenis (`lerp: 0.1`) is the only inertia. No spring or damping follows the scroll.
 4. **One way round, and less than one full turn over the whole page.** Neighbouring shots under a screen apart differ in one thing, not in four. It never swings back, and scrolling up retraces the same flight.

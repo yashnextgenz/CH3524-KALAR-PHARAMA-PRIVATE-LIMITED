@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { createTimeline, createTimer, type Timeline } from "animejs";
-import { DNA_QUALITY, DnaModel } from "./dnaModel";
+import { DNA_QUALITY, DNA_SIZE, DnaModel } from "./dnaModel";
 import { MAX_BANDS, MAX_CLEAR } from "./dnaUniforms";
-import { buildTrack, placeCamera, cameraStory, shotAt, type Pose, type Track } from "./cameraRig";
+import { buildTrack, placeCamera, cameraStory, shotAt, standBack, type Pose, type Track } from "./cameraRig";
 import { drawnBySoftware, Quality } from "./dnaQuality";
 import { studioLight } from "./softBoxes";
 import { cameraDebug } from "./cameraDebug";
@@ -241,6 +241,15 @@ export class DnaView {
     this.relayout();
   };
 
+  /** The picture without the menu, the browser's own bars and a little air. */
+  private freeFrame() {
+    const { width, height } = this.size;
+    const air = Math.min(width, height) * 0.04;
+    const menu = document.querySelector("header")?.offsetHeight ?? 0;
+    const hidden = Math.max(0, height - window.innerHeight);
+    return { width, height, top: menu + air, right: air, bottom: hidden + air, left: air };
+  }
+
   private applyTier() {
     const { tier } = this.quality;
     this.model?.setDust(tier.dust);
@@ -327,7 +336,11 @@ export class DnaView {
       s.nights = measure(container, "[data-night]");
       s.windows = this.compact && !this.still ? measure(container, "[data-dna-window]") : [];
       s.copy = measure(container, "[data-clear]");
-      s.track = buildTrack(this.still ? scenes.slice(0, 1) : scenes, this.compact ? "compact" : "wide");
+      s.track = buildTrack(
+        this.still ? scenes.slice(0, 1) : scenes,
+        this.compact ? "compact" : "wide",
+        this.freeFrame()
+      );
       s.story?.cancel();
       s.story = cameraStory(s.track, s.pose);
     }
@@ -393,8 +406,7 @@ export class DnaView {
     const seen = { ...pose };
     seen.azimuth += s.pointer * 0.1 - arriving * 0.22;
     seen.distance -= arriving * 0.2;
-    // Shots are framed for 16:10. In a narrower window the camera stands back.
-    if (!this.compact) seen.distance += Math.log(Math.max(1, (1.6 * vh) / width));
+    if (!this.compact) seen.distance += standBack(width, vh);
     const { camera } = this;
     placeCamera(camera, seen, width, vh, s.target);
 
@@ -414,9 +426,11 @@ export class DnaView {
     // The energy runs along the ladder as the page is read, and back again.
     uniforms.uWave.value = Math.sin((scroll / vh) * 0.9 - 0.5) * 0.8;
     this.renderer.getDrawingBufferSize(uniforms.uScreen.value);
-    uniforms.uPixels.value = (vh * dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
+    uniforms.uPixels.value = (vh * dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(seen.lens / 2)));
     uniforms.uAxisDepth.value = Math.exp(seen.distance);
-    uniforms.uDepthRange.value = 1.35;
+    // Seen along its length, the molecule reaches far deeper than across it.
+    uniforms.uDepthRange.value =
+      1.35 + DNA_SIZE.length * 0.5 * Math.max(0, Math.sin(Math.abs(seen.elevation)) - 0.35);
     model.root.visible =
       windows > 0 || seen.day > 0.01 || (nights > 0 && seen.night > 0.01);
     // The shadows are drawn only every few frames: the light turns far too slowly
