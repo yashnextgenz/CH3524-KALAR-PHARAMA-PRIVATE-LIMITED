@@ -1,9 +1,8 @@
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Ambient } from "@/components/ambient/Ambient";
 import { COMPANY, NAV_LINKS } from "@/data/company";
-import logo from "../../../public/images/kalar-logo-full.png";
+import { KalarLogo } from "@/components/ui/KalarLogo";
 
 const { contact } = COMPANY;
 const quiet = "inline-flex min-h-8 items-center text-ivory/80 transition-colors hover:text-ivory";
@@ -14,12 +13,9 @@ export function Footer() {
       <Ambient scene="evening" top="soft" />
       <div className="wrap relative grid gap-12 py-14 sm:grid-cols-2 lg:grid-cols-12 lg:gap-0 lg:py-20">
         <div className="sm:col-span-2 lg:col-span-5">
-          <Image
-            src={logo}
-            alt={`${COMPANY.name}: Distributing the Colour of Life`}
-            sizes="288px"
-            className="mb-8 h-auto w-64 lg:w-72"
-          />
+          <div role="img" aria-label="Kalar Pharma" className="mb-8">
+            <KalarLogo variant="light" className="h-11 lg:h-13" />
+          </div>
           <p className="t-serif text-2xl leading-snug lg:max-w-[26rem] lg:text-3xl">
             {COMPANY.description}
           </p>

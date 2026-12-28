@@ -29,6 +29,8 @@ export interface CameraState {
   y: number;
   /** Lie of the molecule in the frame, in radians from upright. */
   tilt: number;
+  /** The camera's vertical angle of view, in degrees: more is deeper perspective. */
+  lens: number;
   /** Coverage over daylight and over night ground. */
   day: number;
   night: number;
@@ -41,10 +43,17 @@ export interface Shot extends CameraState {
   drift: Partial<CameraState> & { orbit?: number };
   /** Screen height at which its block has arrived: 0 is the top edge. */
   at: number;
+  /**
+   * Fill the screen with the complete molecule, corner to corner. `distance`,
+   * `x`, `y` and `tilt` are then worked out from its real size and the window
+   * (`fillFrame` in cameraRig.ts), and the camera passes exactly through this
+   * framing.
+   */
+  fill?: boolean;
 }
 
 const shot = (s: Partial<Shot>): Shot => ({
-  distance: 12, height: 0, aim: 0, elevation: 0.08, x: 0, y: 0, tilt: 0,
+  distance: 12, height: 0, aim: 0, elevation: 0.08, x: 0, y: 0, tilt: 0, lens: 30,
   day: 1, night: 1, orbit: 0.7, drift: {}, at: 0.24, ...s,
 });
 
@@ -74,12 +83,17 @@ export const DNA_SHOTS: Record<string, { wide: Shot; compact: Shot }> = {
   /** 1c. One long pull back, a little way round: a three-quarter view. */
   establish: {
     wide: shot({ distance: 8.8, height: 0.05, elevation: 0.33, x: 0.06, tilt: -0.8, orbit: 0.4, at: -0.3 }),
-    compact: small({ distance: 14.5, x: 0.04, tilt: -0.5, elevation: 0.3, night: 1, orbit: 0.3, at: 0 }),
+    compact: small({ distance: 14.5, x: 0.04, tilt: -0.5, elevation: 0.4, night: 1, orbit: 0.3, at: 0.2 }),
   },
-  /** 1d. The complete structure from end to end, while the ground turns to day. */
+  /**
+   * 1d. The complete structure, filling the screen. It is eight times as long as
+   * it is wide, so from the side it can only be a thin band. The camera comes to
+   * one end instead and looks along it through a wider lens: that end is large
+   * and seen from the side, the other runs off into depth.
+   */
   approach: {
-    wide: shot({ distance: 31, elevation: 0.26, x: -0.12, y: -0.04, tilt: -1.3, orbit: 0.36, at: 0.12 }),
-    compact: small({ distance: 22, x: 0.04, tilt: -0.5, elevation: 0.26, orbit: 0.25 }),
+    wide: shot({ fill: true, height: 0.6, elevation: 0.7, lens: 46, orbit: 0.34, at: 0.3 }),
+    compact: small({ fill: true, height: 0.6, elevation: 1, lens: 38, night: 1, day: 0.5, orbit: 0.3, at: 0.4 }),
   },
   /** 2. It stands up and steps aside: from here on the copy leads. */
   introduction: { wide: shot({ distance: 14.6, height: 0.08, elevation: 0.18, x: 0.27, tilt: -0.26, orbit: 0.2, day: 0.85 }), compact: small() },
